@@ -33,11 +33,14 @@ dependencies = [
     "frozendict",
     "typer[all]>=0.26.8",
     "selenium>=4.0",
+    "pyperclip>=1.8",
     "coverage"
 ]
 
 [project.optional-dependencies]
 dev = [
+    "lxml",
+    "cssselect",
     "pytest>=7.0",
     "pytest-timeout>=2.0",
     "python-dotenv>=1.0",
@@ -52,6 +55,8 @@ server = [
     "pydantic>=2.0",
 ]
 test = [
+    "lxml",
+    "cssselect",
     "pytest",
     "pytest-timeout",
     "python-dotenv>=1.0",
