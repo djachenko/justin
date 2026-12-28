@@ -1,0 +1,1337 @@
+{
+  "pages": {
+    "settings": {
+      "groups": [
+        {
+          "controls": [
+            {
+              "label": "Название",
+              "tag": "input",
+              "type": "text"
+            },
+            {
+              "label": "Описание",
+              "tag": "textarea"
+            },
+            {
+              "role": "combobox",
+              "tag": "input",
+              "type": "text"
+            },
+            {
+              "label": "Тематика",
+              "options": 20,
+              "tag": "select"
+            },
+            {
+              "label": "Тематика",
+              "options": 21,
+              "tag": "select"
+            },
+            {
+              "role": "combobox",
+              "tag": "input",
+              "type": "text"
+            },
+            {
+              "label": "Тип мероприятия",
+              "options": 2,
+              "tag": "select"
+            },
+            {
+              "label": "Тип мероприятия",
+              "options": 2,
+              "tag": "select"
+            },
+            {
+              "tag": "input",
+              "type": "text"
+            },
+            {
+              "role": "button",
+              "tag": "span"
+            },
+            {
+              "label": "Сайт",
+              "tag": "input",
+              "type": "text"
+            },
+            {
+              "label": "Телефон",
+              "tag": "input",
+              "type": "text"
+            },
+            {
+              "role": "combobox",
+              "tag": "input",
+              "type": "text"
+            },
+            {
+              "label": "Организатор",
+              "options": 22,
+              "tag": "select"
+            },
+            {
+              "label": "Организатор",
+              "options": 22,
+              "tag": "select"
+            },
+            {
+              "label": "Email",
+              "tag": "input",
+              "type": "text"
+            },
+            {
+              "label": "Время начала",
+              "tag": "input"
+            },
+            {
+              "role": "spinbutton",
+              "tag": "span"
+            },
+            {
+              "role": "spinbutton",
+              "tag": "span"
+            },
+            {
+              "role": "spinbutton",
+              "tag": "span"
+            },
+            {
+              "role": "spinbutton",
+              "tag": "span"
+            },
+            {
+              "role": "spinbutton",
+              "tag": "span"
+            },
+            {
+              "label": "Время начала",
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "label": "Время начала",
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "label": "Время окончания",
+              "tag": "input"
+            },
+            {
+              "role": "spinbutton",
+              "tag": "span"
+            },
+            {
+              "role": "spinbutton",
+              "tag": "span"
+            },
+            {
+              "role": "spinbutton",
+              "tag": "span"
+            },
+            {
+              "role": "spinbutton",
+              "tag": "span"
+            },
+            {
+              "role": "spinbutton",
+              "tag": "span"
+            },
+            {
+              "label": "Время окончания",
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "label": "Время окончания",
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "role": "combobox",
+              "tag": "input",
+              "type": "text"
+            },
+            {
+              "label": "Город",
+              "options": 22,
+              "tag": "select"
+            },
+            {
+              "role": "button",
+              "tag": "div"
+            },
+            {
+              "tag": "button",
+              "type": "submit"
+            },
+            {
+              "tag": "input",
+              "type": "submit"
+            }
+          ],
+          "labels": [
+            "Main information",
+            "Название",
+            "Описание",
+            "Тематика",
+            "Тип мероприятия",
+            "Сайт",
+            "Телефон",
+            "Организатор",
+            "Email",
+            "Время начала",
+            "Время окончания",
+            "Город"
+          ],
+          "unknown_labels": 0
+        },
+        {
+          "controls": [
+            {
+              "role": "button",
+              "tag": "span"
+            },
+            {
+              "role": "button",
+              "tag": "span"
+            }
+          ],
+          "labels": [],
+          "unknown_labels": 1
+        }
+      ],
+      "text_present": true,
+      "matches": {
+        "title": 1,
+        "website": 1,
+        "phone": 1,
+        "page_address": 1,
+        "event_cover": 1
+      }
+    },
+    "cta": {
+      "groups": [
+        {
+          "controls": [
+            {
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "id": "action_button_action_type",
+              "role": "combobox",
+              "tag": "input",
+              "type": "text"
+            },
+            {
+              "label": "Email",
+              "options": 6,
+              "tag": "select"
+            },
+            {
+              "id": "action_button_action_type",
+              "label": "Email",
+              "options": 6,
+              "tag": "select"
+            },
+            {
+              "id": "action_button_email",
+              "label": "Email",
+              "tag": "input",
+              "type": "email"
+            },
+            {
+              "id": "action_button_button_type",
+              "role": "combobox",
+              "tag": "input",
+              "type": "text"
+            },
+            {
+              "label": "Email",
+              "options": 1,
+              "tag": "select"
+            },
+            {
+              "id": "action_button_button_type",
+              "label": "Email",
+              "options": 1,
+              "tag": "select"
+            },
+            {
+              "label": "Email",
+              "tag": "button",
+              "type": "submit"
+            },
+            {
+              "label": "Email",
+              "tag": "input",
+              "type": "submit"
+            }
+          ],
+          "labels": [
+            "Action button",
+            "Email"
+          ],
+          "unknown_labels": 2
+        }
+      ],
+      "text_present": true
+    },
+    "primary_block": {
+      "groups": [
+        {
+          "controls": [
+            {
+              "role": "button",
+              "tag": "div"
+            },
+            {
+              "role": "button",
+              "tag": "div"
+            },
+            {
+              "role": "button",
+              "tag": "div"
+            },
+            {
+              "role": "button",
+              "tag": "div"
+            },
+            {
+              "role": "button",
+              "tag": "div"
+            },
+            {
+              "role": "button",
+              "tag": "div"
+            },
+            {
+              "role": "button",
+              "tag": "div"
+            }
+          ],
+          "labels": [
+            "Priority block"
+          ],
+          "unknown_labels": 0
+        }
+      ],
+      "text_present": true
+    },
+    "content_tabs": {
+      "groups": [
+        {
+          "controls": [
+            {
+              "label": "Posts",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "label": "Clips",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "label": "Videos",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            }
+          ],
+          "labels": [
+            "Content",
+            "Posts",
+            "Clips",
+            "Videos"
+          ],
+          "unknown_labels": 0
+        }
+      ],
+      "text_present": true
+    },
+    "sections": {
+      "groups": [
+        {
+          "controls": [
+            {
+              "label": "Music",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "label": "Photos",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "label": "Products",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "label": "Topics",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "label": "Services",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "label": "Channel",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "label": "Moments",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "label": "Articles",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "label": "Chats",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "label": "Files",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            }
+          ],
+          "labels": [
+            "Sections",
+            "Music",
+            "Photos",
+            "Products",
+            "Topics",
+            "Services",
+            "Channel",
+            "Moments",
+            "Articles",
+            "Chats",
+            "Files"
+          ],
+          "unknown_labels": 0
+        }
+      ],
+      "text_present": true
+    },
+    "links": {
+      "groups": [
+        {
+          "controls": [
+            {
+              "label": "Ссылки",
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "label": "Показывать в сообществе",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            }
+          ],
+          "labels": [
+            "Ссылки",
+            "Показывать в сообществе"
+          ],
+          "unknown_labels": 0
+        }
+      ],
+      "text_present": true,
+      "matches": {
+        "link_items": 1
+      }
+    },
+    "addresses": {
+      "groups": [
+        {
+          "controls": [
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "label": "Показывать в сообществе",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            }
+          ],
+          "labels": [
+            "Показывать в сообществе"
+          ],
+          "unknown_labels": 1
+        }
+      ],
+      "text_present": true,
+      "matches": {
+        "address_items": 1
+      }
+    },
+    "menu": {
+      "groups": [
+        {
+          "controls": [
+            {
+              "role": "button",
+              "tag": "div"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            }
+          ],
+          "labels": [],
+          "unknown_labels": 0
+        }
+      ],
+      "text_present": true
+    },
+    "subscribers": {
+      "groups": [
+        {
+          "controls": [
+            {
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            }
+          ],
+          "labels": [],
+          "unknown_labels": 2
+        },
+        {
+          "controls": [
+            {
+              "id_present": true,
+              "tag": "input",
+              "type": "search"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            }
+          ],
+          "labels": [
+            "Followers"
+          ],
+          "unknown_labels": 2
+        }
+      ],
+      "text_present": true
+    },
+    "managers": {
+      "groups": [
+        {
+          "controls": [
+            {
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            }
+          ],
+          "labels": [],
+          "unknown_labels": 2
+        },
+        {
+          "controls": [
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "id_present": true,
+              "tag": "input",
+              "type": "search"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            }
+          ],
+          "labels": [],
+          "unknown_labels": 2
+        }
+      ],
+      "text_present": true
+    },
+    "requests": {
+      "groups": [
+        {
+          "controls": [
+            {
+              "tag": "button",
+              "type": "button"
+            }
+          ],
+          "labels": [
+            "Приглашения по ссылке"
+          ],
+          "unknown_labels": 0
+        },
+        {
+          "controls": [
+            {
+              "tag": "button",
+              "type": "button"
+            }
+          ],
+          "labels": [],
+          "unknown_labels": 1
+        }
+      ],
+      "text_present": true
+    },
+    "comments": {
+      "groups": [
+        {
+          "controls": [],
+          "labels": [],
+          "unknown_labels": 0
+        }
+      ],
+      "text_present": true
+    },
+    "comments_edit": {
+      "groups": [
+        {
+          "controls": [
+            {
+              "name": "enable_replies",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "name": "disable_replies_from_groups",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "name": "obscene_filter",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "name": "toxic_filter",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "name": "obscene_stopwords",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "id_present": true,
+              "name": "obscene_words",
+              "tag": "input",
+              "type": "text"
+            },
+            {
+              "tag": "button",
+              "type": "submit"
+            },
+            {
+              "tag": "input",
+              "type": "submit"
+            }
+          ],
+          "labels": [],
+          "unknown_labels": 5
+        },
+        {
+          "controls": [],
+          "labels": [],
+          "unknown_labels": 1
+        }
+      ],
+      "text_present": true
+    },
+    "messages": {
+      "groups": [
+        {
+          "controls": [
+            {
+              "data-testid": "settings_messages_enabled",
+              "role": "combobox",
+              "tag": "input",
+              "type": "text"
+            },
+            {
+              "options": 2,
+              "tag": "select"
+            },
+            {
+              "data-testid": "settings_messages_enabled",
+              "options": 2,
+              "tag": "select"
+            },
+            {
+              "data-testid": "settings_messages_first_message",
+              "tag": "textarea"
+            },
+            {
+              "data-testid": "settings_messages_widget_enabled",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "data-testid": "settings_messages_widget_info",
+              "tag": "textarea"
+            },
+            {
+              "data-testid": "settings_messages_widget_offline_info",
+              "tag": "textarea"
+            },
+            {
+              "data-testid": "settings_messages_widget_domains",
+              "id_present": true,
+              "tag": "input",
+              "type": "text"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            }
+          ],
+          "labels": [
+            "Messages"
+          ],
+          "unknown_labels": 1
+        }
+      ],
+      "text_present": true
+    },
+    "bots": {
+      "groups": [
+        {
+          "controls": [],
+          "labels": [],
+          "unknown_labels": 1
+        }
+      ],
+      "text_present": true
+    },
+    "chats": {
+      "groups": [
+        {
+          "controls": [],
+          "labels": [],
+          "unknown_labels": 0
+        },
+        {
+          "controls": [
+            {
+              "data-testid_present": true,
+              "label": "Чаты",
+              "tag": "button",
+              "type": "button"
+            }
+          ],
+          "labels": [
+            "Чаты"
+          ],
+          "unknown_labels": 0
+        }
+      ],
+      "text_present": true
+    },
+    "apps": {
+      "groups": [
+        {
+          "controls": [],
+          "labels": [],
+          "unknown_labels": 0
+        },
+        {
+          "controls": [
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            },
+            {
+              "tag": "button",
+              "type": "button"
+            }
+          ],
+          "labels": [],
+          "unknown_labels": 1
+        }
+      ],
+      "text_present": true
+    },
+    "extras": {
+      "groups": [
+        {
+          "controls": [
+            {
+              "label": "Co-creatorship in posts and clips",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "label": "Story replies",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "label": "Show community in left menu of VK",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            }
+          ],
+          "labels": [
+            "General",
+            "Co-creatorship in posts and clips",
+            "Story replies",
+            "Show community in left menu of VK"
+          ],
+          "unknown_labels": 3
+        },
+        {
+          "controls": [
+            {
+              "label": "Age restrictions",
+              "role": "button",
+              "tag": "span"
+            },
+            {
+              "name": "no-restrictions",
+              "tag": "input",
+              "type": "radio"
+            },
+            {
+              "name": "16-and-more",
+              "tag": "input",
+              "type": "radio"
+            },
+            {
+              "name": "18-and-more",
+              "tag": "input",
+              "type": "radio"
+            },
+            {
+              "tag": "button",
+              "type": "submit"
+            }
+          ],
+          "labels": [
+            "Age restrictions"
+          ],
+          "unknown_labels": 4
+        },
+        {
+          "controls": [
+            {
+              "label": "Import to community",
+              "role": "switch",
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "tag": "input",
+              "type": "url"
+            },
+            {
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "tag": "input",
+              "type": "checkbox"
+            },
+            {
+              "tag": "button",
+              "type": "submit"
+            },
+            {
+              "tag": "input",
+              "type": "submit"
+            }
+          ],
+          "labels": [
+            "RSS",
+            "Import to community"
+          ],
+          "unknown_labels": 2
+        }
+      ],
+      "text_present": true
+    },
+    "event_log": {
+      "groups": [
+        {
+          "controls": [
+            {
+              "tag": "button",
+              "type": "button"
+            }
+          ],
+          "labels": [],
+          "unknown_labels": 1
+        },
+        {
+          "controls": [
+            {
+              "tag": "button",
+              "type": "button"
+            }
+          ],
+          "labels": [],
+          "unknown_labels": 1
+        },
+        {
+          "controls": [],
+          "labels": [],
+          "unknown_labels": 0
+        }
+      ],
+      "text_present": true
+    }
+  }
+}

@@ -1,66 +1,68 @@
-from dataclasses import fields
-
 import pytest
+from selenium.common.exceptions import NoSuchElementException
 
-from justin.browser.sections.section_schema import (
-    Dropdown,
-    FilesSchema,
-    MaterialsSchema,
-    MusicSchema,
-    PhotosSchema,
-    PostsSchema,
-    Radio,
-    SectionSchema,
-    Toggle,
-    TopicsSchema,
-    VideosSchema,
-)
-from justin.browser.sections.section_settings import (
-    FilesSettings,
-    MaterialsSettings,
-    MusicSettings,
-    PhotosSettings,
-    PostsSettings,
-    TopicsSettings,
-    VideosSettings,
-)
-
-PAIRS: list[tuple[SectionSchema, type]] = [
-    (PostsSchema("wall"),        PostsSettings),
-    (PhotosSchema("photos"),     PhotosSettings),
-    (VideosSchema("videos"),     VideosSettings),
-    (TopicsSchema("discussions"), TopicsSettings),
-    (MusicSchema("audios"),      MusicSettings),
-    (FilesSchema("files"),       FilesSettings),
-    (MaterialsSchema("wiki"),    MaterialsSettings),
-]
-
-ELEMENTS: list[tuple[SectionSchema, str]] = [
-    (schema, f.name)
-    for schema, _ in PAIRS
-    for f in fields(schema)
-    if f.name not in ("test_id", "_SECTION_PAUSE")
-]
+from justin.browser.sections import section_schema
 
 
-class TestSectionSchemas:
-    @pytest.mark.parametrize("schema,settings_cls", PAIRS, ids=[type(s).__name__ for s, _ in PAIRS])
-    def test_covers_all_settings_fields(self, schema: SectionSchema, settings_cls: type) -> None:
-        settings_fields = {f.name for f in fields(settings_cls) if f.name != "enabled"}
+class Switch:
+    def __init__(self, value):
+        self.value = value
 
-        schema_attrs = {
-            f.name for f in fields(schema)
-            if f.name not in ("test_id", "enabled", "_SECTION_PAUSE")
-        }
+    def get_attribute(self, name):
+        assert name == "aria-checked"
+        return self.value
 
-        assert schema_attrs == settings_fields
 
-    @pytest.mark.parametrize("schema,settings_cls", PAIRS, ids=[type(s).__name__ for s, _ in PAIRS])
-    def test_enabled_is_toggle_with_testid(self, schema: SectionSchema, settings_cls: type) -> None:
-        assert isinstance(schema.enabled, Toggle)
-        assert schema.enabled.test_id
+class Scope:
+    def __init__(self, switch):
+        self.switch = switch
 
-    @pytest.mark.parametrize("schema,name", ELEMENTS,
-                             ids=[f"{type(s).__name__}.{name}" for s, name in ELEMENTS])
-    def test_element_types(self, schema: SectionSchema, name: str) -> None:
-        assert isinstance(getattr(schema, name), (Toggle, Radio, Dropdown))
+    def find_elements(self, *args):
+        return [self.switch]
+
+
+class Driver:
+    def __init__(self, lands=True):
+        self.lands = lands
+        self.clicks = 0
+
+    def execute_script(self, script, switch):
+        self.clicks += 1
+        if self.lands:
+            switch.value = "false" if switch.value == "true" else "true"
+
+
+@pytest.mark.parametrize("initial,wanted", [("true", True), ("false", False), ("true", False), ("false", True)])
+def test_switch_applies_requested_value(monkeypatch, initial, wanted):
+    monkeypatch.setattr(section_schema.time, "sleep", lambda seconds: None)
+    switch = Switch(initial)
+    driver = Driver()
+    changed = section_schema.Switch().set_value(wanted, Scope(switch), driver, None)
+    assert switch.value == str(wanted).lower()
+    assert changed == (initial != str(wanted).lower())
+    assert driver.clicks == int(changed)
+
+
+def test_switch_rejects_failed_click(monkeypatch):
+    monkeypatch.setattr(section_schema.time, "sleep", lambda seconds: None)
+    with pytest.raises(ValueError):
+        section_schema.Switch().set_value(True, Scope(Switch("false")), Driver(lands=False), None)
+
+
+def test_switch_rejects_missing_state():
+    with pytest.raises(ValueError, match="Invalid state for switch"):
+        section_schema.Switch().set_value(True, Scope(Switch(None)), Driver(), None)
+
+
+def test_row_rejects_neighbouring_section_switch():
+    from unittest.mock import Mock
+
+    row = Mock()
+    row.find_elements.side_effect = lambda by, selector: (
+        [Mock(text="Музыка"), Mock(text="Фото")] if selector == "span" else [Mock()]
+    )
+    driver = Mock()
+    driver.find_element.return_value = row
+
+    with pytest.raises(NoSuchElementException):
+        section_schema._row(driver, "Музыка")

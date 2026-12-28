@@ -7,8 +7,9 @@ from justin.browser.event_settings.event_settings_settings import (
     EventSettingsSettings,
     ExtrasSettings,
     MessagesSettings,
+    SettingsMenuSettings,
 )
-from justin.browser.sections.section_settings import PhotosSettings, PostsSettings, SectionsConfig
+from justin.browser.sections.section_settings import ContentSettings, PhotosSettings, PostsSettings, SectionsConfig
 from justin.browser.vk_browser import VKBrowser
 
 
@@ -29,20 +30,20 @@ class TestApplySettings:
 
     def test_sections_only(self, browser: VKBrowser, event_id: int) -> None:
         browser.apply_settings(event_id, EventSettingsSettings(
-            sections=SectionsConfig(
-                posts=PostsSettings(),
-                photos=PhotosSettings(),
+            settings=SettingsMenuSettings(
+                content=ContentSettings(posts=PostsSettings()),
+                sections=SectionsConfig(photos=PhotosSettings()),
             ),
         ))
 
     def test_cta(self, browser: VKBrowser, event_id: int) -> None:
         browser.apply_settings(event_id, EventSettingsSettings(
-            cta=CtaSettings(enabled=True),
+            settings=SettingsMenuSettings(cta=CtaSettings(enabled=True)),
         ))
 
     def test_addresses(self, browser: VKBrowser, event_id: int) -> None:
         browser.apply_settings(event_id, EventSettingsSettings(
-            addresses=AddressesSettings(enabled=True),
+            settings=SettingsMenuSettings(addresses=AddressesSettings(enabled=True)),
         ))
 
     def test_extras_noop(self, browser: VKBrowser, event_id: int) -> None:
@@ -53,8 +54,8 @@ class TestApplySettings:
     def test_full(self, browser: VKBrowser, event_id: int) -> None:
         browser.apply_settings(event_id, EventSettingsSettings(
             messages=MessagesSettings(enabled=True),
-            sections=SectionsConfig(
-                posts=PostsSettings(),
-                photos=PhotosSettings(),
+            settings=SettingsMenuSettings(
+                content=ContentSettings(posts=PostsSettings()),
+                sections=SectionsConfig(photos=PhotosSettings()),
             ),
         ))

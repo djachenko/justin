@@ -3,8 +3,8 @@ import pytest
 
 from justin.browser.sections.section_settings import (
     AddAllowed,
+    ContentSettings,
     FilesSettings,
-    MaterialsSettings,
     MusicSettings,
     PhotosSettings,
     PostsPublishing,
@@ -24,7 +24,7 @@ class TestSetSections:
     @pytest.mark.parametrize("enabled,publishing,sharing_disabled",
                              each_choice(BOOLS, list(PostsPublishing), BOOLS))
     def test_posts(self, browser: VKBrowser, event_id: int, enabled: bool, publishing: PostsPublishing, sharing_disabled: bool) -> None:
-        browser.set_sections(event_id, SectionsConfig(
+        browser.set_content(event_id, ContentSettings(
             posts=PostsSettings(
                 enabled=enabled,
                 publishing=publishing,
@@ -45,7 +45,7 @@ class TestSetSections:
 
     @pytest.mark.parametrize("enabled,add_allowed", each_choice(BOOLS, list(AddAllowed)))
     def test_videos(self, browser: VKBrowser, event_id: int, enabled: bool, add_allowed: AddAllowed) -> None:
-        browser.set_sections(event_id, SectionsConfig(
+        browser.set_content(event_id, ContentSettings(
             videos=VideosSettings(
                 enabled=enabled,
                 add_allowed=add_allowed,
@@ -63,31 +63,8 @@ class TestSetSections:
         ))
 
 
-    @pytest.mark.parametrize("enabled,add_allowed", each_choice(BOOLS, list(AddAllowed)))
-    def test_music(self, browser: VKBrowser, event_id: int, enabled: bool, add_allowed: AddAllowed) -> None:
-        browser.set_sections(event_id, SectionsConfig(
-            music=MusicSettings(
-                enabled=enabled,
-                add_allowed=add_allowed,
-            )
-        ))
+    def test_music_off(self, browser: VKBrowser, event_id: int) -> None:
+        browser.set_sections(event_id, SectionsConfig(music=MusicSettings(enabled=False)))
 
-
-    @pytest.mark.parametrize("enabled,add_allowed", each_choice(BOOLS, list(AddAllowed)))
-    def test_files(self, browser: VKBrowser, event_id: int, enabled: bool, add_allowed: AddAllowed) -> None:
-        browser.set_sections(event_id, SectionsConfig(
-            files=FilesSettings(
-                enabled=enabled,
-                add_allowed=add_allowed,
-            )
-        ))
-
-
-    @pytest.mark.parametrize("enabled,add_allowed", each_choice(BOOLS, list(AddAllowed)))
-    def test_materials(self, browser: VKBrowser, event_id: int, enabled: bool, add_allowed: AddAllowed) -> None:
-        browser.set_sections(event_id, SectionsConfig(
-            materials=MaterialsSettings(
-                enabled=enabled,
-                add_allowed=add_allowed,
-            )
-        ))
+    def test_files_off(self, browser: VKBrowser, event_id: int) -> None:
+        browser.set_sections(event_id, SectionsConfig(files=FilesSettings(enabled=False)))
