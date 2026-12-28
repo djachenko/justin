@@ -401,14 +401,14 @@ class CtaSchema:
                 set_custom_select(driver, wait, holder, value)
                 changed = True
 
-        email = by_css("input#action_button_email[type='email']")
+        email_locator = by_css("input#action_button_email[type='email']")
 
         if s.action_value is not None:
-            field = present(wait, email)
+            email_field = present(wait, email_locator)
 
-            if field.get_attribute("value") != s.action_value:
-                field.clear()
-                type_into(field, s.action_value)
+            if email_field.get_attribute("value") != s.action_value:
+                email_field.clear()
+                type_into(email_field, s.action_value)
                 changed = True
 
         if not changed:
@@ -425,7 +425,7 @@ class CtaSchema:
             if value is not None and present(wait, by_css(f"select[id='{field}']")).get_attribute("value") != value:
                 raise ValueError(f"{field} did not persist")
 
-        if s.action_value is not None and present(wait, email).get_attribute("value") != s.action_value:
+        if s.action_value is not None and present(wait, email_locator).get_attribute("value") != s.action_value:
             raise ValueError("Action email did not persist")
 
 
@@ -600,17 +600,26 @@ class SettingsMenuSchema:
                  driver: WebDriver, wait: WebDriverWait) -> None:
         self.validate(settings)
 
-        for value, schema in (
-            (settings.general, self.general),
-            (settings.priority_block, self.priority_block),
-            (settings.content, self.content),
-            (settings.sections, self.sections),
-            (settings.cta, self.cta),
-            (settings.links, self.links),
-            (settings.addresses, self.addresses),
-        ):
-            if value is not None:
-                schema(event_id, value, driver, wait)
+        if settings.general is not None:
+            self.general(event_id, settings.general, driver, wait)
+
+        if settings.priority_block is not None:
+            self.priority_block(event_id, settings.priority_block, driver, wait)
+
+        if settings.content is not None:
+            self.content(event_id, settings.content, driver, wait)
+
+        if settings.sections is not None:
+            self.sections(event_id, settings.sections, driver, wait)
+
+        if settings.cta is not None:
+            self.cta(event_id, settings.cta, driver, wait)
+
+        if settings.links is not None:
+            self.links(event_id, settings.links, driver, wait)
+
+        if settings.addresses is not None:
+            self.addresses(event_id, settings.addresses, driver, wait)
 
 
 @dataclass(frozen=True)
@@ -629,11 +638,14 @@ class EventSettingsSchema:
         if settings.settings is not None:
             self.settings.validate(settings.settings)
 
-        for value, schema in (
-            (settings.settings, self.settings),
-            (settings.comments, self.comments),
-            (settings.messages, self.messages),
-            (settings.extras, self.extras),
-        ):
-            if value is not None:
-                schema(event_id, value, driver, wait)
+        if settings.settings is not None:
+            self.settings(event_id, settings.settings, driver, wait)
+
+        if settings.comments is not None:
+            self.comments(event_id, settings.comments, driver, wait)
+
+        if settings.messages is not None:
+            self.messages(event_id, settings.messages, driver, wait)
+
+        if settings.extras is not None:
+            self.extras(event_id, settings.extras, driver, wait)
