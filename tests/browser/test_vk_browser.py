@@ -88,6 +88,7 @@ class TestExit:
         assert killed == [True]
 
 
+@pytest.mark.skipif(not hasattr(signal, "SIGKILL"), reason="POSIX signal escalation")
 class TestKillLeftoversEscalation:
     @pytest.fixture
     def sent(self, monkeypatch) -> list[tuple[int, int]]:

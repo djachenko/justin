@@ -8,14 +8,14 @@ FIXTURE = Path(__file__).parent / "fixtures" / "vk_settings_structure.json"
 
 
 def test_snapshot_has_no_event_or_person_identifiers() -> None:
-    text = FIXTURE.read_text()
+    text = FIXTURE.read_text(encoding="utf-8")
     assert not re.search(r"\b\d{7,}\b", text)
     assert "value" not in text
     assert "https://" not in text
 
 
 def test_observed_extra_forms_have_distinct_controls() -> None:
-    pages = json.loads(FIXTURE.read_text())["pages"]
+    pages = json.loads(FIXTURE.read_text(encoding="utf-8"))["pages"]
     groups = pages["extras"]["groups"]
     assert len(groups) == 3
     assert sum(control.get("role") == "switch" for control in groups[0]["controls"]) == 3
@@ -28,7 +28,7 @@ def test_observed_extra_forms_have_distinct_controls() -> None:
 
 
 def test_late_loaded_pages_include_controls() -> None:
-    pages = json.loads(FIXTURE.read_text())["pages"]
+    pages = json.loads(FIXTURE.read_text(encoding="utf-8"))["pages"]
     def controls(name):
         return [item for group in pages[name]["groups"] for item in group["controls"]]
     assert sum(item.get("role") == "button" for item in controls("primary_block")) == 7
@@ -40,7 +40,7 @@ def test_validator_detects_missing_and_duplicate_controls() -> None:
     from copy import deepcopy
     from justin.browser.explorers.inventory_validation import validate_inventory
 
-    snapshot = json.loads(FIXTURE.read_text())
+    snapshot = json.loads(FIXTURE.read_text(encoding="utf-8"))
     assert validate_inventory(snapshot) == []
 
     missing = deepcopy(snapshot)
@@ -58,7 +58,7 @@ def test_addresses_allow_optional_switch_but_require_unique_visibility_switch() 
     from copy import deepcopy
     from justin.browser.explorers.inventory_validation import validate_inventory
 
-    snapshot = json.loads(FIXTURE.read_text())
+    snapshot = json.loads(FIXTURE.read_text(encoding="utf-8"))
     controls = snapshot["pages"]["addresses"]["groups"][0]["controls"]
     controls.append({"tag": "input", "role": "switch", "type": "checkbox"})
     assert validate_inventory(snapshot) == []
@@ -71,7 +71,7 @@ def test_addresses_allow_optional_switch_but_require_unique_visibility_switch() 
 def test_every_catalog_page_is_required_even_without_inputs() -> None:
     from justin.browser.explorers.inventory_validation import validate_inventory
 
-    snapshot = json.loads(FIXTURE.read_text())
+    snapshot = json.loads(FIXTURE.read_text(encoding="utf-8"))
     for route in list(snapshot["pages"]):
         page = snapshot["pages"].pop(route)
         assert f"{route}: page missing" in validate_inventory(snapshot)
@@ -81,7 +81,7 @@ def test_every_catalog_page_is_required_even_without_inputs() -> None:
 def test_widget_and_cta_controls_are_distinguished_by_tag_and_id() -> None:
     from justin.browser.explorers.inventory_validation import validate_inventory
 
-    snapshot = json.loads(FIXTURE.read_text())
+    snapshot = json.loads(FIXTURE.read_text(encoding="utf-8"))
     pages = snapshot["pages"]
 
     for control in pages["cta"]["groups"][0]["controls"]:

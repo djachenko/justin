@@ -1,8 +1,13 @@
 """Killing Chrome that outlived chromedriver. No browser — plain processes."""
+import os
 import subprocess
 import time
 
+import pytest
+
 from justin.browser.vk_browser import VKBrowser
+
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="POSIX process signalling")
 
 
 def _dead_pid() -> int:
