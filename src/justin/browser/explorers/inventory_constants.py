@@ -49,3 +49,28 @@ COMMENT_FIELDS = (
     "obscene_stopwords",
     "obscene_words",
 )
+
+# Expected fields and controls in the structural inventory.
+PAGE_MATCHES = (
+    ("settings", ("title", "website", "phone", "page_address", "event_cover")),
+    ("links", ("link_items",)),
+    ("addresses", ("address_items",)),
+)
+
+CTA_SELECTS = (
+    "action_button_action_type",
+    "action_button_button_type",
+)
+
+MESSAGE_WIDGET_FIELDS = (
+    ("enabled", "input"),
+    ("info", "textarea"),
+    ("offline_info", "textarea"),
+    ("domains", "input"),
+)
+
+AGE_RESTRICTION_NAMES = (
+    "no-restrictions",
+    "16-and-more",
+    "18-and-more",
+)

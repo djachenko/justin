@@ -2,7 +2,17 @@
 
 
 from justin.browser.event_settings.page_catalog import PAGES
-from justin.browser.explorers.inventory_constants import COMMENT_FIELDS, CONTENT_LABELS, SECTION_LABELS, SETTINGS_LABELS, SWITCH_COUNTS
+from justin.browser.explorers.inventory_constants import (
+    AGE_RESTRICTION_NAMES,
+    COMMENT_FIELDS,
+    CONTENT_LABELS,
+    CTA_SELECTS,
+    MESSAGE_WIDGET_FIELDS,
+    PAGE_MATCHES,
+    SECTION_LABELS,
+    SETTINGS_LABELS,
+    SWITCH_COUNTS,
+)
 
 
 def _controls(page: dict) -> list[dict]:
@@ -53,11 +63,7 @@ def validate_inventory(snapshot: dict) -> list[str]:
     for route in sorted(set(pages) - routes):
         issues.append(f"{route}: unrecognised settings page")
 
-    for route, fields in (
-        ("settings", ("title", "website", "phone", "page_address", "event_cover")),
-        ("links", ("link_items",)),
-        ("addresses", ("address_items",)),
-    ):
+    for route, fields in PAGE_MATCHES:
         if valid[route]:
             for field in fields:
                 count = valid[route].get("matches", {}).get(field, 0)
@@ -82,10 +88,12 @@ def validate_inventory(snapshot: dict) -> list[str]:
             require_count(route, page, expected, role="switch")
 
     addresses = valid["addresses"]
+
     if addresses:
         switches = [control for control in _controls(addresses) if control.get("role") == "switch"]
         visible = [control for control in switches
                    if control.get("label") in ("Показывать в сообществе", "Show in community")]
+
         if len(visible) != 1:
             issues.append(f"addresses: expected one show-in-community switch, got {len(visible)}")
 
@@ -99,9 +107,10 @@ def validate_inventory(snapshot: dict) -> list[str]:
     cta = valid["cta"]
 
     if cta:
-        for field in ("action_button_action_type", "action_button_button_type"):
+        for field in CTA_SELECTS:
             require_count("cta", cta, 1, tag="select", id=field)
             require_count("cta", cta, 1, role="combobox", id=field)
+
         require_count("cta", cta, 1, tag="button", type="submit")
 
         if any(control.get("type") == "email" for control in _controls(cta)):
@@ -131,8 +140,7 @@ def validate_inventory(snapshot: dict) -> list[str]:
         require_count("messages", messages, 1, tag="select", **{"data-testid": "settings_messages_enabled"})
         require_count("messages", messages, 1, tag="textarea", **{"data-testid": "settings_messages_first_message"})
 
-        for name, tag in (("enabled", "input"), ("info", "textarea"),
-                          ("offline_info", "textarea"), ("domains", "input")):
+        for name, tag in MESSAGE_WIDGET_FIELDS:
             require_count("messages", messages, 1, tag=tag, **{"data-testid": f"settings_messages_widget_{name}"})
 
     extras = valid["extras"]
@@ -146,8 +154,9 @@ def validate_inventory(snapshot: dict) -> list[str]:
             general, age, rss = ({"groups": [group]} for group in groups)
             require_count("extras.general", general, 3, role="switch")
 
-            for name in ("no-restrictions", "16-and-more", "18-and-more"):
+            for name in AGE_RESTRICTION_NAMES:
                 require_count("extras.age", age, 1, name=name, type="radio")
+
             require_count("extras.age", age, 1, tag="button", type="submit")
             require_count("extras.rss", rss, 1, role="switch")
             require_count("extras.rss", rss, 1, tag="input", type="url")
