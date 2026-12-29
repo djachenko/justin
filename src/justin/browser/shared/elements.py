@@ -60,3 +60,12 @@ def type_into(element: WebElement, text: str) -> None:
         element.send_keys(character)
 
         pause(BETWEEN_KEYS)
+
+
+def switch_state(switch: WebElement, label: str = "switch") -> bool:
+    state = switch.get_attribute("aria-checked")
+
+    if state not in ("true", "false"):
+        raise ValueError(f"Invalid state for switch {label!r}: {state!r}")
+
+    return state == "true"

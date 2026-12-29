@@ -9,14 +9,14 @@ from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.support.ui import WebDriverWait
 
-from justin.browser.sections.section_settings import SectionsConfig
+from justin.browser.sections.section_settings import ContentSettings, SectionsConfig
 from justin.shared.run_mode import is_debug
 from justin.browser.shared.waiting import Wait
 
 from justin.browser.invite_link.invite_link_schema import InviteLinkSchema
 from justin.browser.invite_link.invite_link_settings import InviteLinkSettings
 from justin.browser.event_settings.event_settings_schema import EventSettingsSchema
-from justin.browser.event_settings.event_settings_settings import EventSettingsSettings
+from justin.browser.event_settings.event_settings_settings import EventSettingsSettings, SettingsMenuSettings
 
 from justin.browser.event_creation.event_creation_settings import EventCreationSettings, EventStep1Settings
 from justin.browser.event_creation.event_creation_schema import EventCreationSchema, EventStep3Schema
@@ -149,11 +149,14 @@ class VKBrowser:
     def apply_settings(self, event_id: int, settings: EventSettingsSettings) -> None:
         EventSettingsSchema()(event_id, settings, self._driver, self.new_wait())
 
+    def set_content(self, event_id: int, config: ContentSettings) -> None:
+        self.apply_settings(event_id, EventSettingsSettings(settings=SettingsMenuSettings(content=config)))
+
     def set_sections(self, event_id: int, config: SectionsConfig | None = None) -> None:
         if config is None:
             config = SectionsConfig()
 
-        self.apply_settings(event_id, EventSettingsSettings(sections=config))
+        self.apply_settings(event_id, EventSettingsSettings(settings=SettingsMenuSettings(sections=config)))
 
     def create_invite_link(self, event_id: int, settings: InviteLinkSettings | None = None) -> str:
         if settings is None:

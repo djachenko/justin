@@ -1,239 +1,199 @@
+"""Controls on the current VK event section pages."""
+import time
 from dataclasses import dataclass, fields
 from enum import Enum
 
-from justkitten.util import first
-from selenium.common.exceptions import (
-    NoSuchElementException, StaleElementReferenceException, TimeoutException,
-)
+from selenium.common.exceptions import NoSuchElementException
 from selenium.webdriver.chrome.webdriver import WebDriver
 from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.support.ui import WebDriverWait
 
-from justin.browser.sections.section_settings import (
-    AddAllowed, PostsPublishing, SectionSettings,
-)
-from justin.browser.shared.elements import by_css, by_testid, by_xpath, found, present
-from justin.browser.shared.field import Field
-from justin.browser.shared.pacing import AFTER_ACTION, BETWEEN_FIELDS, pause
-from justin.browser.shared.waiting import Wait
+from justin.browser.sections.section_settings import AddAllowed, PostsPublishing, SectionSettings
+from justin.browser.shared.control import Control
+from justin.browser.shared.elements import by_css, by_xpath, found, switch_state
+from justin.browser.shared.pacing import AFTER_ACTION, pause
+
+
+_LABELS = {
+    "Посты": "Posts",
+    "Видео": "Videos",
+    "Клипы": "Clips",
+    "Фото": "Photos",
+    "Обсуждения": "Topics",
+    "Музыка": "Music",
+    "Файлы": "Files",
+    "Услуги": "Services",
+    "Канал": "Channel",
+    "Чаты": "Chats",
+    "Статьи": "Articles",
+    "Моменты": "Moments",
+    "Товары": "Products",
+    "Настроить": "Set up",
+    "Сохранить": "Save",
+    "Отмена": "Cancel",
+    "Все подписчики": "All followers",
+    "Администраторы и редакторы": "Administrators and editors",
+}
+
+
+def _text(text: str) -> str:
+    normalized = "normalize-space(translate(., '\u00a0', ' '))"
+    translated = _LABELS.get(text, text)
+
+    return f"{normalized}='{text}' or {normalized}='{translated}'"
+
+
+_NOT_SECTIONS = {"Настроить", "Сохранить", "Отмена", "Все подписчики", "Администраторы и редакторы"}
+
+_SECTION_NAMES = {name: {name, translated} for name, translated in _LABELS.items() if name not in _NOT_SECTIONS}
+
+
+def _row(driver: WebDriver, label: str) -> WebElement:
+    locator = by_xpath(f"//*[@role='main']//span[{_text(label)}]"
+                       "/ancestor::div[.//*[@role='switch']][1]")
+
+    row = driver.find_element(*locator)
+    titles = {" ".join(span.text.split()) for span in row.find_elements(*by_css("span"))}
+    foreign = [name for name, forms in _SECTION_NAMES.items() if name != label and titles & forms]
+
+    # A row without its own switch resolves to the whole list, with somebody else's switch first.
+    if foreign or len(row.find_elements(*by_css("[role='switch']"))) != 1:
+        raise NoSuchElementException(f"Section {label!r} has no switch of its own")
+
+    return row
+
 
 _SWITCH = by_css("[role='switch']")
-_STATE_TIMEOUT = 5
+_PUBLISHING = by_css("button[aria-expanded]")
+_DIALOG = by_css("[role='dialog']")
+
+_LIST_SAVE_DELAY = 3  # list switches save asynchronously; leaving at once can cancel the request
+_RADIO_DELAY = 1
+_DIALOG_SAVE_DELAY = 3
 
 
-def _find(driver: WebDriver, test_id: str) -> WebElement:
-    return driver.find_element(*by_testid(test_id))
-
-
-def _switch_state(element: WebElement) -> bool:
-    """Some testids sit on the switch itself, others on the cell that wraps it.
-
-    An element with no state at all is not a switch we know how to read: reporting it as
-    enabled would turn "enable this" into a silent no-op, so it raises instead.
-    """
-    state = element.get_attribute("aria-checked")
-
-    if state is None:
-        switches = element.find_elements(*_SWITCH)
-
-        if switches:
-            state = switches[0].get_attribute("aria-checked")
-
-    if state not in ("true", "false"):
-        raise NoSuchElementException(
-            f"No switch state on {element.get_attribute('data-testid')!r}, got {state!r}")
-
-    return (state == "true")
-
-
-def _wait_for_state(driver: WebDriver, test_id: str, expected: bool) -> None:
-    """A JS click that never landed looks exactly like one that did — check the switch moved.
-
-    The element is looked up again on every poll: the list re-renders around a switch,
-    so any reference held across the click goes stale.
-    """
-    def applied(_: WebDriver) -> bool:
-        try:
-            return _switch_state(_find(driver, test_id)) == expected
-        except StaleElementReferenceException:
-            return False
-
-    try:
-        Wait(driver, _STATE_TIMEOUT).until(applied)
-    except TimeoutException:
-        raise ValueError(f"Switch {test_id!r} stayed {not expected}, expected {expected}")
+def _button(text: str):
+    return by_xpath(f".//button[{_text(text)}]")
 
 
 @dataclass(frozen=True)
-class Toggle(Field[bool]):
-    test_id: str
+class Switch(Control[bool]):
+    index: int = 0
 
-    def set_value(self, value: bool, driver: WebDriver, wait: WebDriverWait) -> None:
-        el = _find(driver, self.test_id)
-        currently_enabled = _switch_state(el)
+    def read(self, scope: WebElement) -> bool:
+        return switch_state(scope.find_elements(*_SWITCH)[self.index])
 
-        if currently_enabled == value:
-            return
+    def write(self, value: bool, scope: WebElement, driver: WebDriver, wait: WebDriverWait) -> None:
+        driver.execute_script("arguments[0].click()", scope.find_elements(*_SWITCH)[self.index])
 
-        driver.execute_script("arguments[0].click()", el)
-
-        _wait_for_state(driver, self.test_id, value)
-
-        pause(AFTER_ACTION)
+        time.sleep(_LIST_SAVE_DELAY)
 
 
 @dataclass(frozen=True)
-class Radio[E: Enum](Field[E]):
-    def set_value(self, value: E, driver: WebDriver, wait: WebDriverWait) -> None:
-        """The enum value is the testid of the radio button."""
-        el = _find(driver, value.value)
+class Radio[E: Enum](Control[E | None]):
+    labels: tuple[tuple[E, str], ...]
 
-        driver.execute_script("arguments[0].click()", el)
+    def _radio(self, scope: WebElement, label: str) -> WebElement:
+        return scope.find_element(*by_xpath(f".//label[.//*[{_text(label)}]]//input[@type='radio']"))
 
-        pause(BETWEEN_FIELDS)
+    def read(self, scope: WebElement) -> E | None:
+        return next((value for value, label in self.labels if self._radio(scope, label).is_selected()), None)
+
+    def write(self, value: E | None, scope: WebElement, driver: WebDriver, wait: WebDriverWait) -> None:
+        radio = self._radio(scope, next(label for v, label in self.labels if v == value))
+
+        driver.execute_script("arguments[0].click()", radio)
+        wait.until(lambda d: radio.is_selected())
+        time.sleep(_RADIO_DELAY)
 
 
 @dataclass(frozen=True)
-class Dropdown[E: Enum](Field[E]):
-    ITEM = by_testid("dropdownactionsheet-item")
+class Dropdown[E: Enum](Control[E | None]):
+    labels: tuple[tuple[E, str], ...]
 
-    test_id: str
+    def read(self, scope: WebElement) -> E | None:
+        shown = scope.find_element(*_PUBLISHING).text.strip()
 
-    def set_value(self, value: E, driver: WebDriver, wait: WebDriverWait) -> None:
-        trigger = _find(driver, self.test_id)
+        return next((value for value, label in self.labels if shown in (label, _LABELS[label])), None)
 
-        driver.execute_script("arguments[0].click()", trigger)
+    def write(self, value: E | None, scope: WebElement, driver: WebDriver, wait: WebDriverWait) -> None:
+        trigger = scope.find_element(*_PUBLISHING)
+        options = by_xpath(f"//*[{_text(next(label for v, label in self.labels if v == value))}]")
 
-        pause(AFTER_ACTION)
+        trigger.click()
 
-        option_text = value.value
-        option = found(
-            wait,
-            lambda d: first(d.find_elements(*self.ITEM),
-                            key=lambda el: el.is_displayed() and option_text in el.text)
-        )
+        choice = found(wait, lambda d: next((el for el in d.find_elements(*options)
+                                             if el.is_displayed() and el != trigger), None))
 
-        driver.execute_script("arguments[0].click()", option)
-
-        pause(BETWEEN_FIELDS)
+        driver.execute_script("arguments[0].click()", choice)
+        wait.until(lambda d: self.read(scope) == value)
 
 
 @dataclass(frozen=True)
 class SectionSchema:
-    class Modal:
-        """A section opens its own modal: switches inside, an explicit Save at the bottom."""
-        SETTLE = 1.5  # the modal closes with an animation, the list below repaints
-        SAVE = by_testid("form_modal_save")
-        TITLE = by_xpath(".//span[normalize-space()]")
-
-    test_id: str
-    enabled: Toggle
+    """A row of a section list. A subclass with controls has a dialog: every field that is
+    a Control takes the settings field of the same name."""
+    label: str
+    enabled = Switch()
 
     def __call__(self, settings: SectionSettings, driver: WebDriver, wait: WebDriverWait) -> None:
-        self._open(driver, wait)
+        row = self._row(driver, wait)
 
-        self.enabled.set_value(settings.enabled, driver, wait)
+        if self.enabled.set_value(settings.enabled, row, driver, wait):
+            driver.refresh()
+            self.enabled.verify(settings.enabled, self._row(driver, wait))
 
-        if settings.enabled:
-            for f in fields(settings):
-                if f.name == "enabled":
-                    continue
+        controls = self._controls()
 
-                element = getattr(self, f.name)
-                value = getattr(settings, f.name)
+        if not settings.enabled or not controls:
+            return
 
-                element.set_value(value, driver, wait)
+        dialog = self._open(driver, wait)
 
-        self._save(driver, wait)
+        for name, control in controls:
+            control.set_value(getattr(settings, name), dialog, driver, wait)
 
-        pause(self.Modal.SETTLE)
+        dialog.find_element(*_button("Сохранить")).click()
+        time.sleep(_DIALOG_SAVE_DELAY)
+        driver.refresh()
 
-    def _open(self, driver: WebDriver, wait: WebDriverWait) -> None:
-        """The modal opens from the section title.
+        dialog = self._open(driver, wait)
 
-        On Content tabs the cell is a <label> around the switch: a click on the cell itself
-        flips the switch instead.
-        """
-        item = present(wait, by_testid(self.test_id))
+        for name, control in controls:
+            control.verify(getattr(settings, name), dialog)
 
-        driver.execute_script("arguments[0].click()", item.find_element(*self.Modal.TITLE))
-
-        present(wait, by_testid(self.enabled.test_id))
-
+        dialog.find_element(*_button("Отмена")).click()
         pause(AFTER_ACTION)
 
-    def _save(self, driver: WebDriver, wait: WebDriverWait) -> None:
-        btn = present(wait, self.Modal.SAVE)
+    def _controls(self) -> list[tuple[str, Control]]:
+        return [(f.name, control) for f in fields(self)
+                if isinstance(control := getattr(self, f.name), Control)]
 
-        driver.execute_script("arguments[0].click()", btn)
+    def _row(self, driver: WebDriver, wait: WebDriverWait) -> WebElement:
+        return found(wait, lambda d: _row(d, self.label))
 
-        pause(AFTER_ACTION)
+    def _open(self, driver: WebDriver, wait: WebDriverWait) -> WebElement:
+        row = self._row(driver, wait)
+        configure = found(wait, lambda d: row.find_elements(*by_xpath(f".//*[{_text('Настроить')}]")) or None)
+
+        driver.execute_script("arguments[0].click()", configure[-1])
+
+        return found(wait, lambda d: next((el for el in d.find_elements(*_DIALOG) if el.is_displayed()), None))
+
+
+_ADD_ALLOWED = Radio(((AddAllowed.MEMBERS, "Все подписчики"),
+                      (AddAllowed.ADMINS_AND_EDITORS, "Администраторы и редакторы")))
+
+_PUBLISHING_OPTIONS = Dropdown(((PostsPublishing.ALL_FOLLOWERS, "Все подписчики"),
+                                (PostsPublishing.ADMINS_AND_EDITORS, "Администраторы и редакторы")))
+
+
+@dataclass(frozen=True)
+class PermissionsSectionSchema(SectionSchema):
+    add_allowed: Radio[AddAllowed] = _ADD_ALLOWED
 
 
 @dataclass(frozen=True)
 class PostsSchema(SectionSchema):
-    enabled: Toggle = Toggle("form_wall_enabled")
-    publishing: Dropdown[PostsPublishing] = Dropdown("form_wall_publishing_allowed")
-    sharing_disabled: Toggle = Toggle("form_wall_sharing_disabled")
-
-
-@dataclass(frozen=True)
-class PhotosSchema(SectionSchema):
-    enabled: Toggle = Toggle("form_photos_toggle")
-    add_allowed: Radio[AddAllowed] = Radio()
-
-
-@dataclass(frozen=True)
-class VideosSchema(SectionSchema):
-    enabled: Toggle = Toggle("form_videos_toggle")
-    add_allowed: Radio[AddAllowed] = Radio()
-
-
-@dataclass(frozen=True)
-class TopicsSchema(SectionSchema):
-    enabled: Toggle = Toggle("form_discussions_toggle")
-    add_allowed: Radio[AddAllowed] = Radio()
-
-
-@dataclass(frozen=True)
-class MusicSchema(SectionSchema):
-    enabled: Toggle = Toggle("form_audios_toggle")
-    add_allowed: Radio[AddAllowed] = Radio()
-
-
-@dataclass(frozen=True)
-class FilesSchema(SectionSchema):
-    enabled: Toggle = Toggle("form_files_toggle")
-    add_allowed: Radio[AddAllowed] = Radio()
-
-
-@dataclass(frozen=True)
-class MaterialsSchema(SectionSchema):
-    enabled: Toggle = Toggle("form_wiki_toggle")
-    add_allowed: Radio[AddAllowed] = Radio()
-
-
-@dataclass(frozen=True)
-class ServicesSchema(SectionSchema):
-    enabled: Toggle = Toggle("form_services_enabled")
-
-
-@dataclass(frozen=True)
-class ListSwitchSchema:
-    """Products and clips on Content tabs; chats, articles and moments on Sections.
-
-    They switch right in the list — no modal, no save.
-    """
-    test_id: str
-
-    def __call__(self, settings: SectionSettings, driver: WebDriver, wait: WebDriverWait) -> None:
-        item = present(wait, by_testid(self.test_id))
-
-        if _switch_state(item) == settings.enabled:
-            return
-
-        driver.execute_script("arguments[0].click()", item)
-
-        _wait_for_state(driver, self.test_id, settings.enabled)
-
-        pause(SectionSchema.Modal.SETTLE)
+    publishing: Dropdown[PostsPublishing] = _PUBLISHING_OPTIONS
+    sharing_disabled: Switch = Switch(index=1)

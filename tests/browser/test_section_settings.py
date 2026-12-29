@@ -2,7 +2,13 @@ import pytest
 
 from justin.browser.invite_link.invite_link_settings import LinkLifetime
 from justin.browser.sections.section_settings import (
-    PhotosSettings, PostsSettings, SectionSettings, SectionsConfig, ServicesSettings, TopicsSettings,
+    ContentSettings,
+    PhotosSettings,
+    PostsSettings,
+    SectionSettings,
+    SectionsConfig,
+    ServicesSettings,
+    TopicsSettings,
 )
 
 
@@ -14,9 +20,12 @@ class TestDefaults:
     def test_sections_that_default_to_off(self) -> None:
         assert not ServicesSettings().enabled
 
-    @pytest.mark.parametrize("section", ["posts", "main_section"])
-    def test_untouched_sections_are_none(self, section: str) -> None:
-        assert getattr(SectionsConfig(), section) is None
+    @pytest.mark.parametrize("section", ["posts", "videos", "clips"])
+    def test_untouched_content_is_none(self, section: str) -> None:
+        assert getattr(ContentSettings(), section) is None
+
+    def test_untouched_sections_are_none(self) -> None:
+        assert SectionsConfig().photos is None
 
 
 class TestLinkLifetime:

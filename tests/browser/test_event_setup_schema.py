@@ -1,389 +1,318 @@
 from datetime import datetime
-from typing import Any, cast
+from typing import cast
 
 import pytest
-from selenium.common.exceptions import NoSuchElementException, TimeoutException
+
 from selenium.webdriver.chrome.webdriver import WebDriver
-from selenium.webdriver.remote.webelement import WebElement
-from selenium.webdriver.support.ui import WebDriverWait
 
 from justin.browser.event_creation.event_creation_settings import Category
 from justin.browser.event_setup import event_setup_schema
-from justin.browser.event_setup.event_setup_schema import (
-    EventSetupSchema, _fill_date_field, _pick_from_result_list, _pick_year_and_month, _set_organiser,
-)
+from justin.browser.event_setup.event_setup_schema import EventSetupSchema, _CATEGORIES, _SUBCATEGORIES
 from justin.browser.event_setup.event_setup_settings import EventSetupSettings
 from tests.browser.fakes import fast_wait
 
 
-pytestmark = pytest.mark.usefixtures("no_pauses")
+def test_category_mapping_covers_all_categories() -> None:
+    assert set(_CATEGORIES).isdisjoint(_SUBCATEGORIES)
+    assert set(_CATEGORIES) | set(_SUBCATEGORIES) == set(Category)
 
 
-class FakeElement:
-    def __init__(self, text: str = "", value: str | None = None, displayed: bool = True,
-                 on_click: Any = None) -> None:
-        self.text = text
-        self.value = value
-        self.displayed = displayed
-        self.on_click = on_click
-        self.clicks = 0
+def test_opens_settings_and_applies_form(monkeypatch) -> None:
+    calls = []
 
-    def get_attribute(self, name: str) -> str | None:
-        if name == "value":
-            return self.value
+    class Driver:
+        def get(self, url):
+            calls.append(url)
 
-        return None
+        def refresh(self):
+            calls.append("refresh")
 
-    def is_displayed(self) -> bool:
-        return self.displayed
+    monkeypatch.setattr(event_setup_schema, "_apply_form", lambda settings, driver, wait: calls.append(settings))
+    monkeypatch.setattr(event_setup_schema, "_verify_form", lambda settings, driver, wait: calls.append("verify"))
 
-    def click(self) -> None:
-        self.clicks += 1
+    settings = EventSetupSettings(title="Example")
 
-        if self.on_click is not None:
-            self.on_click()
+    EventSetupSchema()(7, settings, cast(WebDriver, Driver()), fast_wait(None))
 
+    assert calls == ["https://vk.ru/event7/settings", settings, "refresh", "verify"]
 
-class FakeCalendar:
-    """Month mode shows twelve month cells and a header with the year; arrows move the year."""
 
-    def __init__(self, year: int, arrows_work: bool = True, header: str = "{year}") -> None:
-        self.year = year
-        self.arrows_work = arrows_work
-        self.header = header
-        self.mode = "day"
-        self.arrow_clicks: list[str] = []
-        self.picked_month: int | None = None
+@pytest.mark.parametrize("title", ["x" * 49, "😀" * 25])
+def test_title_over_limit_is_rejected_before_changing_form(title: str) -> None:
+    with pytest.raises(ValueError, match="48 characters"):
+        event_setup_schema._apply_form(EventSetupSettings(title=title), None, None)
 
-    def _arrow(self, direction: str) -> FakeElement:
-        def click() -> None:
-            self.arrow_clicks.append(direction)
 
-            if not self.arrows_work:
-                return
+def test_form_reports_title_lost_after_reload() -> None:
+    class Element:
+        def get_attribute(self, name):
+            return "Old title"
 
-            if direction == "left":
-                self.year -= 1
-            else:
-                self.year += 1
+    class Main:
+        def find_elements(self, *args):
+            return [Element()] * 4
 
-        return FakeElement(on_click=click)
+        def find_element(self, *args):
+            return Element()
 
-    def _month_cell(self, month: int) -> FakeElement:
-        def click() -> None:
-            self.picked_month = month
-            self.mode = "day"
+    class Driver:
+        def find_element(self, by, selector):
+            if selector == "[role='main']":
+                return Main()
 
-        return FakeElement(text=str(month), on_click=click)
+            return Element()
 
-    def find_element(self, by: str, value: str) -> FakeElement:
-        assert value == "a.cal_month_sel"
+    driver = Driver()
 
-        def click() -> None:
-            self.mode = "month"
+    with pytest.raises(ValueError, match="expected"):
+        event_setup_schema._verify_form(EventSetupSettings(title="New title"), driver, fast_wait(driver))
 
-        return FakeElement(on_click=click)
 
-    def find_elements(self, by: str, value: str) -> list[FakeElement]:
-        if value == "td.day":
-            if self.mode == "month":
-                return [self._month_cell(month) for month in range(1, 13)]
+def test_form_only_changes_requested_text_fields(monkeypatch) -> None:
+    class Element:
+        def __init__(self):
+            self.cleared = 0
+            self.typed = ""
 
-            return [FakeElement(text=str(day)) for day in range(1, 31)]
+        def get_attribute(self, name):
+            return self.typed
 
-        if value == "td.month":
-            return [FakeElement(text=self.header.format(year=self.year))]
+        def clear(self):
+            self.typed = ""
+            self.cleared += 1
 
-        if value == "a.arr.left":
-            return [self._arrow("left")]
+        def send_keys(self, value):
+            self.typed += value
 
-        if value == "a.arr.right":
-            return [self._arrow("right")]
+    class Main:
+        def __init__(self):
+            self.fields = {key: Element() for key in ("textarea", "website", "phone", "email", "title")}
 
-        raise AssertionError(f"unexpected locator {value!r}")
+        def find_element(self, by, selector):
+            if "maxlength" in selector:
+                return self.fields["title"]
 
+            if selector == "textarea":
+                return self.fields["textarea"]
 
-class TestPickYearAndMonth:
-    @pytest.mark.parametrize("shown_year, target_year, arrows", [
-        (2026, 2026, []),
-        (2026, 2023, ["left", "left", "left"]),
-        (2024, 2026, ["right", "right"]),
-    ], ids=["same_year", "back", "forward"])
-    def test_arrows_lead_to_the_year(self, shown_year: int, target_year: int, arrows: list[str]) -> None:
-        calendar = FakeCalendar(shown_year)
+            if "Website" in selector:
+                return self.fields["website"]
 
-        _pick_year_and_month(
-            cast(WebDriver, None), fast_wait(None), cast(WebElement, calendar), datetime(target_year, 3, 5),
-        )
+            if "Phone" in selector:
+                return self.fields["phone"]
 
-        assert calendar.arrow_clicks == arrows
-        assert calendar.year == target_year
+            if "Email" in selector:
+                return self.fields["email"]
 
-    @pytest.mark.parametrize("month", [1, 3, 12])
-    def test_month_is_picked_by_position(self, month: int) -> None:
-        calendar = FakeCalendar(2026)
+            raise AssertionError(selector)
 
-        _pick_year_and_month(
-            cast(WebDriver, None), fast_wait(None), cast(WebElement, calendar), datetime(2026, month, 5),
-        )
+        def find_elements(self, by, selector):
+            return [object()] * 4
 
-        assert calendar.picked_month == month
+    class Driver:
+        def __init__(self):
+            self.main = Main()
+            self.title = self.main.fields["title"]
+
+        def find_element(self, by, selector):
+            if "maxlength='48'" in selector:
+                return self.title
+
+            return self.main
 
-    def test_unreachable_year_gives_up(self) -> None:
-        """A dead arrow must not spin forever — the step limit turns it into an error."""
-        calendar = FakeCalendar(2026, arrows_work=False)
+    driver = Driver()
+    saved = []
+    monkeypatch.setattr(event_setup_schema, "click_save", lambda driver, wait: saved.append(True))
+    monkeypatch.setattr(event_setup_schema, "type_into", lambda element, value: element.send_keys(value))
 
-        with pytest.raises(NoSuchElementException, match="2020"):
-            _pick_year_and_month(
-                cast(WebDriver, None), fast_wait(None), cast(WebElement, calendar), datetime(2020, 3, 5),
-            )
+    event_setup_schema._apply_form(EventSetupSettings(title="Name", email="x@y.ru"), driver, fast_wait(driver))
 
-        assert len(calendar.arrow_clicks) == 20
+    assert (driver.title.cleared, driver.title.typed) == (1, "Name")
+    assert (driver.main.fields["email"].cleared, driver.main.fields["email"].typed) == (1, "x@y.ru")
+    assert all(driver.main.fields[key].cleared == 0 for key in ("textarea", "website", "phone"))
+    assert saved == [True]
 
-    def test_header_without_year_is_an_error(self) -> None:
-        calendar = FakeCalendar(2026, header="March")
 
-        with pytest.raises(NoSuchElementException, match="no year"):
-            _pick_year_and_month(
-                cast(WebDriver, None), fast_wait(None), cast(WebElement, calendar), datetime(2026, 3, 5),
-            )
+def test_form_routes_selects_city_and_dates(monkeypatch) -> None:
+    from datetime import datetime
 
+    class Element:
+        def clear(self):
+            pass
 
-class FakeDateDriver:
-    def __init__(self, date_el: FakeElement) -> None:
-        self.date_el = date_el
+    class Main:
+        def find_element(self, *args):
+            return Element()
 
-    def find_element(self, by: str, value: str) -> FakeElement:
-        assert value == "[id='group_start_date_date_input']"
+        def find_elements(self, *args):
+            return [object()] * 4
 
-        return self.date_el
+    class Driver:
+        def __init__(self):
+            self.main = Main()
 
+        def find_element(self, by, selector):
+            if selector == "[role='main']":
+                return self.main
 
-class FakeDateField(FakeElement):
-    def __init__(self, following: list[FakeElement]) -> None:
-        super().__init__()
+            return Element()
 
-        self.following = following
+    calls = []
 
-    def find_elements(self, by: str, value: str) -> list[FakeElement]:
-        return self.following
+    monkeypatch.setattr(
+        event_setup_schema.Control, "set_value",
+        lambda self, value, scope, driver, wait: self.write(value, scope, driver, wait),
+    )
+    monkeypatch.setattr(event_setup_schema, "_select", lambda d, w, m, i, v: calls.append(("select", i, v)))
+    monkeypatch.setattr(event_setup_schema, "_set_city", lambda d, w, m, v: calls.append(("city", v)))
+    monkeypatch.setattr(event_setup_schema, "_set_date", lambda m, i, v: calls.append(("date", i, v)))
+    monkeypatch.setattr(event_setup_schema, "click_save", lambda d, w: calls.append(("save",)))
 
+    start = datetime(2026, 6, 1, 12, 0)
+    end = datetime(2026, 6, 1, 16, 0)
+    settings = EventSetupSettings(
+        category=Category.CIRCUS,
+        is_closed=False,
+        organiser_id=-42,
+        city="Москва",
+        start_dt=start,
+        end_dt=end,
+    )
+    driver = Driver()
 
-class TestFillDateField:
-    @pytest.fixture
-    def picker(self, monkeypatch):
-        """The datepicker writes what VK would show; selectors write the number picked."""
-        shown = {"date": ""}
+    event_setup_schema._apply_form(settings, driver, fast_wait(driver))
 
-        def pick_date(driver, wait, date_el, dt):
-            date_el.value = shown["date"]
+    assert calls == [
+        ("select", 0, "1120"),
+        ("select", 1, "0"),
+        ("select", 2, "42"),
+        ("city", "Москва"),
+        ("date", 0, start),
+        ("date", 1, end),
+        ("save",),
+    ]
 
-        def pick_from_selector(driver, wait, selector_input, value):
-            selector_input.value = str(value)
 
-        monkeypatch.setattr(event_setup_schema, "_pick_date", pick_date)
-        monkeypatch.setattr(event_setup_schema, "_pick_from_selector", pick_from_selector)
+def test_subcategory_shifts_access_and_organiser(monkeypatch) -> None:
+    class Main:
+        def find_elements(self, *args):
+            return [object()] * 5
 
-        return shown
+    class Driver:
+        def __init__(self):
+            self.main = Main()
 
-    def _fill(self, dt: datetime) -> FakeDateField:
-        field = FakeDateField([FakeElement(), FakeElement()])
-        driver = FakeDateDriver(field)
+        def find_element(self, by, selector):
+            if selector == "[role='main']":
+                return self.main
 
-        _fill_date_field(cast(WebDriver, driver), fast_wait(None), "group_start_date_date_input", dt)
+            return object()
 
-        return field
+    calls = []
 
-    @pytest.mark.parametrize("shown", ["5 March 2026", "5 Mar 2026", "05.03.2026", " 5  March 2026 "])
-    def test_shown_date_is_accepted(self, picker: dict[str, str], shown: str) -> None:
-        picker["date"] = shown
+    monkeypatch.setattr(
+        event_setup_schema.Control, "set_value",
+        lambda self, value, scope, driver, wait: self.write(value, scope, driver, wait),
+    )
+    monkeypatch.setattr(event_setup_schema, "_select", lambda d, w, m, i, v: calls.append((i, v)))
+    monkeypatch.setattr(event_setup_schema, "click_save", lambda d, w: None)
 
-        field = self._fill(datetime(2026, 3, 5, 18, 30))
+    driver = Driver()
 
-        assert [el.value for el in field.following] == ["18", "30"]
+    event_setup_schema._apply_form(
+        EventSetupSettings(category=Category.ROCK, is_closed=True, organiser_id=-42), driver, fast_wait(driver),
+    )
 
-    @pytest.mark.parametrize("shown", [
-        "5 April 2026",
-        "15 March 2026",
-        "5 March 2023",
-        "05.04.2026",
-    ], ids=["wrong_month", "day_as_substring", "year_differs", "wrong_month_numeric"])
-    def test_other_date_is_rejected(self, picker: dict[str, str], shown: str) -> None:
-        picker["date"] = shown
+    assert calls == [(0, "1107"), (1, "2254"), (2, "1"), (3, "42")]
 
-        with pytest.raises(ValueError, match="Date not applied"):
-            self._fill(datetime(2026, 3, 5, 18, 30))
 
-    def test_unreadable_date_is_rejected(self, picker: dict[str, str]) -> None:
-        picker["date"] = "5 мартa 2026"
+def test_form_rechecks_requested_fields_after_refresh(monkeypatch) -> None:
+    from unittest.mock import Mock
 
-        with pytest.raises(ValueError, match="not a date"):
-            self._fill(datetime(2026, 3, 5, 18, 30))
+    from justin.browser.shared.control import Control
 
+    class Field(Control):
+        def read(self, scope):
+            return scope.saved
 
-class FakeListDriver:
-    def __init__(self, items: list[FakeElement]) -> None:
-        self.items = items
-        self.scripts: list[str] = []
+        def write(self, value, scope, driver, wait):
+            scope.draft = value
 
-    def execute_script(self, script: str, *args: Any) -> None:
-        self.scripts.append(script)
+    main = Mock()
+    main.saved = "before"
+    main.draft = "before"
+    main.find_elements.return_value = [Mock()] * 4
+    driver = Mock()
+    driver.find_element.return_value = main
+    driver.refresh.side_effect = lambda: setattr(main, "draft", main.saved)
+    monkeypatch.setattr(event_setup_schema.GeneralForm, "controls", lambda self, settings: [(Field(), settings.title)])
+    monkeypatch.setattr(event_setup_schema, "click_save", lambda driver, wait: None)
+    # The input accepts the draft, but VK does not persist it after Save.
+    monkeypatch.setattr(Field, "set_value", lambda self, value, scope, driver, wait: self.write(value, scope, driver, wait))
 
-    def find_elements(self, by: str, value: str) -> list[FakeElement]:
-        assert value == ".result_list li"
+    with pytest.raises(ValueError, match="expected"):
+        EventSetupSchema()(7, EventSetupSettings(title="after"), driver, fast_wait(driver))
 
-        return self.items
+    assert main.draft == "before"
 
 
-class TestPickFromResultList:
-    @staticmethod
-    def _item(field: FakeElement, text: str, shows: str | None = None, displayed: bool = True) -> FakeElement:
-        """Clicking an option makes the field show its label — or `shows`, when VK picks another."""
-        def click() -> None:
-            field.value = shows or text
 
-        return FakeElement(text=text, displayed=displayed, on_click=click)
+def test_regular_category_waits_for_subcategory_to_disappear(monkeypatch) -> None:
+    from unittest.mock import Mock
 
-    def test_the_visible_option_with_the_label_is_picked(self) -> None:
-        field = FakeElement(value="")
-        hidden = self._item(field, "Moscow", displayed=False)
-        other = self._item(field, "Kazan")
-        wanted = self._item(field, "Moscow")
+    main = Mock()
+    main.find_elements.side_effect = [[object()] * 5, [object()] * 4]
+    calls = []
 
-        _pick_from_result_list(
-            cast(WebDriver, FakeListDriver([hidden, other, wanted])), fast_wait(None), cast(WebElement, field), "Moscow",
-        )
+    monkeypatch.setattr(event_setup_schema, "_select", lambda d, w, m, i, v: calls.append((i, v)))
 
-        assert (hidden.clicks, other.clicks, wanted.clicks) == (0, 0, 1)
-        assert field.clicks == 1
+    event_setup_schema.CategoryField().write(Category.CIRCUS, main, Mock(), fast_wait(None))
 
-    def test_field_showing_another_label_is_an_error(self) -> None:
-        field = FakeElement(value="")
-        item = self._item(field, "Moscow", shows="Moscow Oblast")
+    assert calls == [(0, "1120")]
+    assert main.find_elements.call_count == 2
 
-        with pytest.raises(ValueError, match="Moscow Oblast"):
-            _pick_from_result_list(
-                cast(WebDriver, FakeListDriver([item])), fast_wait(None), cast(WebElement, field), "Moscow",
-            )
 
-    def test_missing_option_times_out(self) -> None:
-        field = FakeElement(value="")
+@pytest.mark.parametrize("field,value,actual", [
+    (event_setup_schema.SelectField(1), True, 0),
+    (event_setup_schema.SelectField(2), -42, 43),
+    (event_setup_schema.CityField(), "Москва", "Казань"),
+    (event_setup_schema.DateField(0), datetime(2026, 6, 1, 12, 0), datetime(2026, 6, 2, 12, 0)),
+])
+def test_field_verification_rejects_lost_values(monkeypatch, field, value, actual) -> None:
+    monkeypatch.setattr(type(field), "read", lambda self, scope: actual)
 
-        with pytest.raises(TimeoutException):
-            _pick_from_result_list(
-                cast(WebDriver, FakeListDriver([self._item(field, "Kazan")])), fast_wait(None), cast(WebElement, field), "Moscow",
-            )
+    with pytest.raises(ValueError, match="expected"):
+        field.verify(value, None)
 
 
-class FakeHostDriver:
-    def __init__(self) -> None:
-        self.field = FakeElement()
-        self.located: list[str] = []
-        self.written: list[Any] = []
+def test_verification_reacquires_main_after_react_replaces_it() -> None:
+    from unittest.mock import Mock
 
-    def find_element(self, by: str, value: str) -> FakeElement:
-        self.located.append(value)
+    from selenium.common.exceptions import StaleElementReferenceException
 
-        return self.field
+    stale = Mock()
+    stale.find_elements.side_effect = StaleElementReferenceException()
+    main = Mock()
+    main.find_elements.return_value = [Mock()] * 4
+    main.find_element.return_value.get_attribute.return_value = "Name"
+    driver = Mock()
+    driver.find_element.side_effect = [stale, main]
 
-    def execute_script(self, script: str, *args: Any) -> None:
-        self.written.append(args)
+    event_setup_schema._verify_form(EventSetupSettings(title="Name"), driver, fast_wait(driver))
 
+    assert driver.find_element.call_count == 2
 
-class TestSetOrganiser:
-    def test_group_id_is_written_as_is(self) -> None:
-        """pyvko keeps group ids negative; event_host takes them unchanged (checked live 2026-08-31)."""
-        driver = FakeHostDriver()
 
-        _set_organiser(cast(WebDriver, driver), -42)
+@pytest.mark.parametrize("index", [0, 1])
+def test_date_compares_only_wall_clock_minutes(monkeypatch, index) -> None:
+    from datetime import timedelta, timezone
+    from unittest.mock import Mock
 
-        assert driver.located == ["input[name='event_host'], input[id='event_host']"]
-        assert driver.written == [(driver.field, "-42")]
+    field = event_setup_schema.DateField(index)
+    value = datetime(2026, 6, 1, 12, 30, 45, 123, tzinfo=timezone(timedelta(hours=3)))
+    monkeypatch.setattr(event_setup_schema.DateField, "read", lambda self, scope: datetime(2026, 6, 1, 12, 30))
+    driver = Mock()
 
-
-class FakeFormDriver:
-    def __init__(self, calls: list[tuple]) -> None:
-        self.calls = calls
-
-    def get(self, url: str) -> None:
-        self.calls.append(("get", url))
-
-    def find_element(self, by: str, value: str) -> str:
-        return value
-
-
-class TestEventSetupSchema:
-    @pytest.fixture
-    def calls(self, monkeypatch) -> list[tuple]:
-        calls: list[tuple] = []
-
-        def record(name):
-            def step(driver, *args):
-                calls.append((name, *[arg for arg in args if not isinstance(arg, WebDriverWait)]))
-
-            return step
-
-        monkeypatch.setattr(event_setup_schema, "_wait_for_form", record("wait_for_form"))
-        monkeypatch.setattr(event_setup_schema, "_set_category", record("category"))
-        monkeypatch.setattr(event_setup_schema, "_set_organiser", record("organiser"))
-        monkeypatch.setattr(event_setup_schema, "_set_access", record("access"))
-        monkeypatch.setattr(event_setup_schema, "_set_city", record("city"))
-        monkeypatch.setattr(event_setup_schema, "_fill_date_field", record("date"))
-        monkeypatch.setattr(event_setup_schema, "click_save", record("save"))
-        monkeypatch.setattr(event_setup_schema, "_clear_and_type",
-                            lambda el, value: calls.append(("type", el, value)))
-
-        return calls
-
-    def test_every_setting_is_applied_then_saved(self, calls: list[tuple]) -> None:
-        start = datetime(2026, 3, 5, 12, 0)
-        end = datetime(2026, 3, 5, 16, 0)
-        settings = EventSetupSettings(
-            title="Chem days",
-            description="About",
-            category=Category.CIRCUS,
-            organiser_id=-42,
-            is_closed=True,
-            start_dt=start,
-            end_dt=end,
-            website="https://example.org",
-            phone="+7000",
-            email="a@b.c",
-            city="Moscow",
-        )
-
-        EventSetupSchema()(7, settings, cast(WebDriver, FakeFormDriver(calls)), fast_wait(None))
-
-        assert calls == [
-            ("get", "https://vk.ru/event7?act=edit"),
-            ("wait_for_form",),
-            ("type", "[id='group_edit_name']", "Chem days"),
-            ("type", "[id='group_edit_desc']", "About"),
-            ("type", "[id='group_website']", "https://example.org"),
-            ("type", "[id='group_edit_phone']", "+7000"),
-            ("type", "[id='event_mail']", "a@b.c"),
-            ("category", Category.CIRCUS),
-            ("organiser", -42),
-            ("access", True),
-            ("city", "Moscow"),
-            ("date", "group_start_date_date_input", start),
-            ("date", "group_finish_date_date_input", end),
-            ("save",),
-        ]
-
-    def test_unset_fields_are_left_alone(self, calls: list[tuple]) -> None:
-        EventSetupSchema()(7, EventSetupSettings(), cast(WebDriver, FakeFormDriver(calls)), fast_wait(None))
-
-        assert calls == [
-            ("get", "https://vk.ru/event7?act=edit"),
-            ("wait_for_form",),
-            ("save",),
-        ]
-
-    def test_open_event_is_applied(self, calls: list[tuple]) -> None:
-        """False is a value, not an absent setting."""
-        EventSetupSchema(
-            )(7, EventSetupSettings(is_closed=False), cast(WebDriver, FakeFormDriver(calls)), fast_wait(None),
-        )
-
-        assert ("access", False) in calls
+    assert field.set_value(value, Mock(), driver, Mock()) is False
+    field.verify(value, Mock())
+    driver.execute_script.assert_not_called()

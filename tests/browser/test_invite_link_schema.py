@@ -17,6 +17,7 @@ class FakeInput:
 
     def get_attribute(self, name: str) -> str | None:
         assert name == "value"
+
         return self.value
 
 
@@ -40,7 +41,8 @@ class FakeModal(FakeButton):
         self.create = create
 
     def find_element(self, by: str, selector: str) -> FakeButton:
-        assert selector == "[data-testid='settings-invite-link-modal-create-button']"
+        assert selector == InviteLinkSchema.Modal.CREATE[1]
+
         return self.create
 
 
@@ -52,8 +54,8 @@ class FakeDriver:
         self.opened: list[str] = []
         self.modal = FakeModal(FakeButton(lambda: self.inputs.extend(FakeInput(v) for v in created)))
         self.buttons = {
-            "[data-testid='settings-invitations-create-link-button']": FakeButton(),
-            "[data-testid='link_invite_modal']": self.modal,
+            InviteLinkSchema.Modal.OPEN_BUTTON[1]: FakeButton(),
+            InviteLinkSchema.Modal.SELF[1]: self.modal,
         }
 
     def get(self, url: str) -> None:
@@ -64,19 +66,37 @@ class FakeDriver:
 
     def find_elements(self, by: str, selector: str) -> list[FakeInput]:
         assert selector == "input[value^='https://vk.']"
+
         return self.inputs
 
 
 @pytest.fixture
 def selects(monkeypatch) -> list[tuple]:
     selects: list[tuple] = []
+
     monkeypatch.setattr(invite_link_schema, "set_custom_select_at",
                         lambda driver, wait, container, position, value: selects.append((position, value)))
+
     return selects
 
 
 def _create(driver: FakeDriver, settings: InviteLinkSettings | None = None) -> str:
     return InviteLinkSchema()(7, settings or InviteLinkSettings(), cast(WebDriver, driver), fast_wait(driver))
+
+
+@pytest.mark.parametrize("markup", [
+    '<section><button id="open">Create link</button></section>',
+    '<section><div role="heading"><button id="open">Add</button></div>'
+    '<input value="https://vk.ru/invite/test"></section>',
+])
+def test_open_button_covers_empty_and_existing_link_states(markup: str) -> None:
+    from lxml import html
+
+    page = html.fromstring(f'<div role="main">{markup}'
+                           '<section><div role="heading"><button>Add</button></div></section></div>')
+    buttons = page.xpath(InviteLinkSchema.Modal.OPEN_BUTTON[1])
+
+    assert [button.get("id") for button in buttons] == ["open"]
 
 
 @pytest.mark.usefixtures("selects")
@@ -101,8 +121,11 @@ class TestInviteLinkSchema:
     def test_more_than_one_new_link_raises(self) -> None:
         driver = FakeDriver(existing=[], created=["https://vk.ru/invite/a", "https://vk.ru/invite/b"])
 
-        with pytest.raises(NoSuchElementException):
+        with pytest.raises(NoSuchElementException) as error:
             _create(driver)
+
+        assert "Expected one new invite link, got 2" in str(error.value)
+        assert "https://vk.ru/invite/" not in str(error.value)
 
     def test_no_new_link_times_out(self) -> None:
         driver = FakeDriver(existing=["https://vk.ru/invite/old"], created=["https://vk.ru/invite/old"])

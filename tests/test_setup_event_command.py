@@ -9,7 +9,6 @@ from typer.testing import CliRunner
 
 from justin.browser.event_creation.event_creation_settings import Category
 from justin.browser.event_settings.event_settings_settings import EventSettingsSettings
-from justin.browser.sections.section_settings import MainSection, SectionsConfig
 from justin.di.metafiles import setup_metafiles
 from justin.shared.models.photoset import Photoset
 from justin.typer import setup_event_command
@@ -20,6 +19,7 @@ CLOSED_GROUP_ID = 42
 MEETING_GROUP_ID = 43
 URL_EVENT_ID = 1
 CREATED_EVENT_ID = 7
+INVITE_LINK = "https://vk.ru/invite/test"
 
 
 class FakeGroup:
@@ -52,6 +52,7 @@ class FakeBrowser:
         self.event_id: int | None = None
         self.settings: EventSettingsSettings | None = None
         self.created: dict | None = None
+        self.invite_event_id: int | None = None
 
     def __enter__(self) -> "FakeBrowser":
         return self
@@ -74,6 +75,13 @@ class FakeBrowser:
     def apply_settings(self, event_id: int, settings: EventSettingsSettings) -> None:
         self.event_id = event_id
         self.settings = settings
+
+    def create_invite_link(self, event_id: int) -> str:
+        assert self.settings is not None
+
+        self.invite_event_id = event_id
+
+        return INVITE_LINK
 
 
 class FakeFolder:
@@ -115,6 +123,7 @@ def browsers(monkeypatch) -> list[FakeBrowser]:
         return browser
 
     monkeypatch.setattr(setup_event_command, "VKBrowser", open_browser)
+    monkeypatch.setattr(setup_event_command.pyperclip, "copy", lambda value: None)
 
     return opened
 
@@ -162,16 +171,64 @@ class TestDate:
     def test_option_date_wins(self, browsers) -> None:
         _run(closed_photoset("anna"), url=f"{VK_URL}/event1", date_="1.7.26")
 
-        assert _applied(browsers).setup.start_dt.date() == date(2026, 7, 1)
+        assert _applied(browsers).settings.general.start_dt.date() == date(2026, 7, 1)
 
     def test_date_comes_from_the_name(self, browsers) -> None:
         _run(closed_photoset("anna"), url=f"{VK_URL}/event1")
 
-        assert _applied(browsers).setup.start_dt.date() == date(2026, 6, 15)
+        assert _applied(browsers).settings.general.start_dt.date() == date(2026, 6, 15)
 
 
 @pytest.mark.usefixtures("metafiles")
 class TestBrowser:
+    def test_invite_is_printed_and_copied_after_settings(self, browsers, monkeypatch, capsys) -> None:
+        copied = []
+
+        monkeypatch.setattr(setup_event_command.pyperclip, "copy", copied.append)
+
+        _run(closed_photoset("anna"), url=f"{VK_URL}/event1")
+
+        assert browsers[0].invite_event_id == URL_EVENT_ID
+        assert copied == [INVITE_LINK]
+        assert f"Invite link: {INVITE_LINK}" in capsys.readouterr().out
+
+    def test_failed_setup_does_not_create_invite(self, browsers, monkeypatch) -> None:
+        def fail_settings(*args):
+            raise ValueError("settings failed")
+
+        monkeypatch.setattr(FakeBrowser, "apply_settings", fail_settings)
+
+        with pytest.raises(ValueError, match="settings failed"):
+            _run(closed_photoset("anna"), url=f"{VK_URL}/event1")
+
+        assert browsers[0].invite_event_id is None
+
+    def test_copy_failure_keeps_link_visible(self, browsers, monkeypatch, capsys) -> None:
+        def fail_copy(value):
+            raise setup_event_command.pyperclip.PyperclipException("clipboard unavailable")
+
+        monkeypatch.setattr(setup_event_command.pyperclip, "copy", fail_copy)
+
+        with pytest.raises(RuntimeError, match="printed, but could not be copied"):
+            _run(closed_photoset("anna"), url=f"{VK_URL}/event1")
+
+        assert f"Invite link: {INVITE_LINK}" in capsys.readouterr().out
+
+    def test_failed_invite_is_not_copied(self, browsers, monkeypatch) -> None:
+        copied = []
+
+        monkeypatch.setattr(setup_event_command.pyperclip, "copy", copied.append)
+
+        def fail_invite(*args):
+            raise ValueError("invite failed")
+
+        monkeypatch.setattr(FakeBrowser, "create_invite_link", fail_invite)
+
+        with pytest.raises(ValueError, match="invite failed"):
+            _run(closed_photoset("anna"), url=f"{VK_URL}/event1")
+
+        assert copied == []
+
     def test_creation_keeps_the_window_visible(self, browsers) -> None:
         _run(closed_photoset("anna"), create=True)
 
@@ -194,12 +251,12 @@ class TestParent:
     def test_closed_folder_is_organised_by_the_closed_group(self, browsers) -> None:
         _run(closed_photoset("anna"), url=f"{VK_URL}/event1")
 
-        assert _applied(browsers).setup.organiser_id == -CLOSED_GROUP_ID
+        assert _applied(browsers).settings.general.organiser_id == -CLOSED_GROUP_ID
 
     def test_meeting_folder_is_organised_by_the_meeting_group(self, browsers) -> None:
         _run(meeting_photoset(), url=f"{VK_URL}/event1")
 
-        assert _applied(browsers).setup.organiser_id == -MEETING_GROUP_ID
+        assert _applied(browsers).settings.general.organiser_id == -MEETING_GROUP_ID
 
 
 class TestUrl:
@@ -213,7 +270,7 @@ class TestUrl:
 
         _run(photoset, url=f"{VK_URL}/event1")
 
-        assert _applied(browsers).setup.organiser_id == -MEETING_GROUP_ID
+        assert _applied(browsers).settings.general.organiser_id == -MEETING_GROUP_ID
         assert "bob" not in metafiles
 
     def test_free_folder_gets_linked(self, browsers, metafiles) -> None:
@@ -346,7 +403,7 @@ class TestRealMetafiles:
 
         _run(photoset, url=f"{VK_URL}/event1")
 
-        assert _applied(browsers).setup.organiser_id == -MEETING_GROUP_ID
+        assert _applied(browsers).settings.general.organiser_id == -MEETING_GROUP_ID
         assert read_meta(tmp_path, "meeting") == {"group": {"group_id": URL_EVENT_ID}}
         assert not (tmp_path / "26.6.15.party" / "closed/anna" / "_meta.json").exists()
 
@@ -386,7 +443,7 @@ class TestCreatedEvent:
         _run(closed_photoset("anna"), create=True, title="Party")
 
         assert _created(browsers)["title"] == "Party"
-        assert _applied(browsers).setup.title == "Party"
+        assert _applied(browsers).settings.general.title == "Party"
 
 
 @pytest.mark.usefixtures("metafiles")
@@ -398,41 +455,38 @@ class TestDefaultSettings:
         return _applied(browsers)
 
     def test_setup_repeats_the_created_event(self, settings) -> None:
-        assert settings.setup is not None
-        assert settings.setup.title == "26.6.15.party"
-        assert settings.setup.start_dt == datetime(2026, 6, 15, 12)
-        assert settings.setup.end_dt == datetime(2026, 6, 15, 16)
-        assert settings.setup.organiser_id == -CLOSED_GROUP_ID
-        assert settings.setup.is_closed is True
-        assert settings.setup.category == Category.CIRCUS
+        assert settings.settings.general is not None
+        assert settings.settings.general.title == "26.6.15.party"
+        assert settings.settings.general.start_dt == datetime(2026, 6, 15, 12)
+        assert settings.settings.general.end_dt == datetime(2026, 6, 15, 16)
+        assert settings.settings.general.organiser_id == -CLOSED_GROUP_ID
+        assert settings.settings.general.is_closed is True
+        assert settings.settings.general.category == Category.CIRCUS
 
     def test_messages_are_off(self, settings) -> None:
         assert settings.messages is not None
         assert settings.messages.enabled is False
 
-    def test_photos_lead_the_page(self, settings) -> None:
-        assert settings.sections is not None
-        assert settings.sections.main_section == MainSection.PHOTOS
-
-    def test_only_posts_photos_and_videos_stay_on(self, settings) -> None:
+    def test_only_posts_and_photos_stay_on(self, settings) -> None:
         """Every section is set explicitly — None would leave whatever VK had."""
-        assert settings.sections is not None
+        content = settings.settings.content
+        sections = settings.settings.sections
 
         enabled = {
-            field.name: getattr(settings.sections, field.name).enabled
-            for field in fields(SectionsConfig)
-            if field.name != "main_section"
+            field.name: getattr(config, field.name).enabled
+            for config in (content, sections)
+            for field in fields(config)
         }
 
         assert enabled == {
             "posts": True,
             "photos": True,
-            "videos": True,
+            "videos": False,
             "topics": False,
             "music": False,
             "files": False,
-            "materials": False,
             "services": False,
+            "channel": False,
             "chats": False,
             "clips": False,
             "articles": False,
@@ -542,3 +596,13 @@ class TestLinkBeforeSettings:
             _run(closed_photoset("anna"), create=True)
 
         assert metafiles == {"anna": -CREATED_EVENT_ID}
+
+
+def test_long_title_does_not_create_event(browsers, metafiles) -> None:
+    photoset = meeting_photoset()
+
+    with pytest.raises(ValueError, match="48 characters"):
+        _run(photoset, create=True, title="x" * 49)
+
+    assert browsers == []
+    assert metafiles == {}

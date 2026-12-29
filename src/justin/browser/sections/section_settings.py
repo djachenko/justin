@@ -19,6 +19,7 @@ class SectionSettings:
 
 @dataclass(frozen=True)
 class PostsSettings(SectionSettings):
+    enabled: bool = True
     publishing: PostsPublishing = PostsPublishing.ADMINS_AND_EDITORS
     sharing_disabled: bool = False
 
@@ -30,6 +31,7 @@ class PhotosSettings(SectionSettings):
 
 @dataclass(frozen=True)
 class VideosSettings(SectionSettings):
+    enabled: bool = True
     add_allowed: AddAllowed = AddAllowed.ADMINS_AND_EDITORS
 
 
@@ -62,6 +64,11 @@ class ServicesSettings(SectionSettings):
 
 
 @dataclass(frozen=True)
+class ChannelSettings(SectionSettings):
+    enabled: bool = False
+
+
+@dataclass(frozen=True)
 class ChatsSettings(SectionSettings):
     """Toggled in the section list itself, without a modal."""
     enabled: bool = False
@@ -87,31 +94,26 @@ class ProductsSettings(SectionSettings):
     enabled: bool = False
 
 
-class MainSection(str, Enum):
-    """The main block is the first tab on the Content tabs page — set by reordering."""
-    POSTS = "wall"
-    PHOTOS = "photos"
-    VIDEOS = "videos"
-    TOPICS = "discussions"
-    MUSIC = "audios"
-    SERVICES = "services"
-    PRODUCTS = "market"
+@dataclass(frozen=True)
+class ContentSettings:
+    """The Content page; None leaves an item alone."""
+    posts: PostsSettings | None = None
+    videos: VideosSettings | None = None
+    clips: ClipsSettings | None = None
 
 
 @dataclass(frozen=True)
 class SectionsConfig:
-    """None — leave the section alone."""
-    posts: PostsSettings | None = None
-    photos: PhotosSettings | None = None
-    videos: VideosSettings | None = None
-    topics: TopicsSettings | None = None
+    """The Sections page; None leaves an item alone."""
     music: MusicSettings | None = None
-    files: FilesSettings | None = None
-    materials: MaterialsSettings | None = None
-    services: ServicesSettings | None = None
-    chats: ChatsSettings | None = None
-    clips: ClipsSettings | None = None
-    articles: ArticlesSettings | None = None
-    moments: MomentsSettings | None = None
+    photos: PhotosSettings | None = None
     products: ProductsSettings | None = None
-    main_section: MainSection | None = None
+    topics: TopicsSettings | None = None
+    services: ServicesSettings | None = None
+    # channel
+    channel: ChannelSettings | None = None
+    moments: MomentsSettings | None = None
+    articles: ArticlesSettings | None = None
+    chats: ChatsSettings | None = None
+    files: FilesSettings | None = None
+    # materials: MaterialsSettings | None = None

@@ -33,4 +33,11 @@ def browser():
     forget_page()
 
     with VKBrowser() as opened:
+        raw_cookies = os.environ.get("VK_TEST_COOKIES")
+
+        if raw_cookies:
+            from tests.browser.vk_session import restore_session
+
+            restore_session(opened.driver, raw_cookies)
+
         yield opened

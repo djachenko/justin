@@ -88,12 +88,15 @@ class TestExit:
         assert killed == [True]
 
 
+@pytest.mark.skipif(not hasattr(signal, "SIGKILL"), reason="POSIX signal escalation")
 class TestKillLeftoversEscalation:
     @pytest.fixture
     def sent(self, monkeypatch) -> list[tuple[int, int]]:
         sent: list[tuple[int, int]] = []
+
         monkeypatch.setattr(VKBrowser, "_signal", staticmethod(lambda pid, sig: sent.append((pid, sig))))
         monkeypatch.setattr(vk_browser.time, "sleep", lambda _: None)
+
         return sent
 
     def test_survivor_of_sigterm_gets_sigkill(self, monkeypatch, sent: list[tuple[int, int]]) -> None:

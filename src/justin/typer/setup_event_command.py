@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Annotated, Iterable, List, Optional
 
 import typer
+import pyperclip
 from justkitten import util
 from justkitten.filesystem import Folder
 from justkitten.util import first, parse_date
@@ -10,13 +11,15 @@ from pyvko.aspects.groups import Group
 from typer import Typer, Argument
 
 from justin.browser.event_creation.event_creation_settings import Category
-from justin.browser.event_settings.event_settings_settings import EventSettingsSettings, MessagesSettings
+from justin.browser.event_settings.event_settings_settings import EventSettingsSettings, SettingsMenuSettings, \
+    MessagesSettings, LinksSettings
 from justin.browser.event_setup.event_setup_settings import EventSetupSettings
 from justin.browser.sections.section_settings import (
-    ArticlesSettings, ChatsSettings, ClipsSettings, FilesSettings, MainSection,
-    MaterialsSettings, MomentsSettings, MusicSettings, PhotosSettings, PostsSettings,
+    ArticlesSettings, ChannelSettings, ChatsSettings, ClipsSettings, ContentSettings, FilesSettings,
+    MomentsSettings, MusicSettings, PhotosSettings, PostsSettings,
     ProductsSettings, SectionsConfig, ServicesSettings, TopicsSettings, VideosSettings,
 )
+from justin.browser.shared.event_title import validate_event_title
 from justin.browser.vk_browser import VKBrowser
 from justin.shared.context import Context
 from justin.shared.metafiles.metafile import GroupMetafile
@@ -171,6 +174,8 @@ class SetupEventCommand(PatternCommand):
     def __setup(self, title: str, event_date: date, parent, folder: Folder | None) -> None:
         """The folder is linked as soon as the event exists: if applying the settings fails,
         a rerun picks the event up by the link instead of creating a second one."""
+        validate_event_title(title)
+
         start_dt = datetime.combine(event_date, time(hour=12))
         end_dt = start_dt + timedelta(hours=4)
         organiser_id = self.__organiser_id(parent)
@@ -195,39 +200,57 @@ class SetupEventCommand(PatternCommand):
                 GroupMetafile(group_id=-event_id).save(folder)
 
             browser.apply_settings(
-                event_id, self._default_settings(title, organiser_id, start_dt, end_dt))
+                event_id,
+                self._default_settings(title, organiser_id, start_dt, end_dt),
+            )
 
-        print(f"Event is ready: {VK_URL}/event{event_id}")
+            print(f"Event is ready: {VK_URL}/event{event_id}")
+
+            invite_link = browser.create_invite_link(event_id)
+            print(f"Invite link: {invite_link}")
+
+            try:
+                pyperclip.copy(invite_link)
+            except (pyperclip.PyperclipException, OSError) as exc:
+                raise RuntimeError("The invite link was printed, but could not be copied to the clipboard") from exc
+
+            print("Invite link copied to clipboard")
 
     @staticmethod
     def _default_settings(title: str, organiser_id: int | None, start_dt: datetime, end_dt: datetime) -> EventSettingsSettings:
         return EventSettingsSettings(
-            setup=EventSetupSettings(
-                title=title,
-                start_dt=start_dt,
-                end_dt=end_dt,
-                category=Category.CIRCUS,
-                organiser_id=organiser_id,
-                is_closed=True,
+            settings=SettingsMenuSettings(
+                general=EventSetupSettings(
+                    title=title,
+                    start_dt=start_dt,
+                    end_dt=end_dt,
+                    category=Category.CIRCUS,
+                    organiser_id=organiser_id,
+                    is_closed=True,
+                ),
+                content=ContentSettings(
+                    posts=PostsSettings(),
+                    videos=VideosSettings(enabled=False),
+                    clips=ClipsSettings(enabled=False),
+                ),
+                sections=SectionsConfig(
+                    photos=PhotosSettings(),
+                    topics=TopicsSettings(enabled=False),
+                    music=MusicSettings(enabled=False),
+                    files=FilesSettings(enabled=False),
+                    services=ServicesSettings(enabled=False),
+                    channel=ChannelSettings(enabled=False),
+                    chats=ChatsSettings(enabled=False),
+                    articles=ArticlesSettings(enabled=False),
+                    moments=MomentsSettings(enabled=False),
+                    products=ProductsSettings(enabled=False),
+                ),
+                links=LinksSettings(
+                    enabled=False
+                ),
             ),
             messages=MessagesSettings(
-                enabled=False
-            ),
-            sections=SectionsConfig(
-                posts=PostsSettings(),
-                photos=PhotosSettings(),
-                videos=VideosSettings(),
-                topics=TopicsSettings(enabled=False),
-                music=MusicSettings(enabled=False),
-                files=FilesSettings(enabled=False),
-                materials=MaterialsSettings(enabled=False),
-                services=ServicesSettings(enabled=False),
-                chats=ChatsSettings(enabled=False),
-                clips=ClipsSettings(enabled=False),
-                articles=ArticlesSettings(enabled=False),
-                moments=MomentsSettings(enabled=False),
-                products=ProductsSettings(enabled=False),
-                main_section=MainSection.PHOTOS,
+                enabled=False,
             ),
         )
 

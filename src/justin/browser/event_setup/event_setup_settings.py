@@ -6,7 +6,7 @@ from justin.browser.event_creation.event_creation_settings import Category
 
 @dataclass(frozen=True)
 class EventSetupSettings:
-    """Settings for editing an existing VK event via ?act=edit."""
+    """Settings for editing an existing VK event via /settings."""
     title: str | None = None
     description: str | None = None
     category: Category | None = None
@@ -18,3 +18,4 @@ class EventSetupSettings:
     phone: str | None = None
     email: str | None = None
     city: str | None = None
+    page_address: str | None = None

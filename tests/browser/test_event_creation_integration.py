@@ -31,7 +31,7 @@ def wait(browser: VKBrowser) -> WebDriverWait:
 
 
 def _step1() -> EventStep1Settings:
-    start = datetime(2026, 1, 1, 12, 0)
+    start = (datetime.now() + timedelta(days=30)).replace(hour=12, minute=0, second=0, microsecond=0)
 
     return EventStep1Settings(
         title="Integration test",

@@ -11,6 +11,7 @@ leaves it to the next one. Hence three entry points instead of flags —
 Cleanliness is dropped on entry and restored only if the block reached its end: a failing
 test never reaches the restore, and the page honestly stays dirty.
 """
+import os
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -82,6 +83,9 @@ def _load_if_stale(browser: VKBrowser, url: str):
     browser.new_wait(_SHORT).until(lambda d: d.title)
 
     if browser.is_throttled:
+        if os.environ.get("VK_CONTRACT_STRICT") == "1":
+            pytest.fail("VK returned an error page during the scheduled contract check")
+
         pytest.skip(f"VK serves {browser.ERROR_TITLE!r}: a cooldown after heavy runs, "
                     f"or the page is really gone — {url}")
 

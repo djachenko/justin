@@ -1,0 +1,37 @@
+name: VK page contract
+
+on:
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  page-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VK_CONTRACT_STRICT: "1"
+      VK_TEST_EVENT_ID: ${{ vars.VK_TEST_EVENT_ID }}
+      VK_TEST_COOKIES: ${{ secrets.VK_TEST_COOKIES }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: python -m pip install -e '.[test]'
+      - name: Check VK session configuration
+        run: |
+          if [ -z "$VK_TEST_EVENT_ID" ] || [ -z "$VK_TEST_COOKIES" ]; then
+            echo 'Configure VK_TEST_EVENT_ID and VK_TEST_COOKIES before running this check.'
+            exit 1
+          fi
+      - name: Check live page structure
+        run: |
+          python -m pytest -o addopts= --timeout=600 -q --tb=short --show-capture=no \
+            tests/browser/test_selector_contract.py::test_settings_inventory_matches_catalog \
+            tests/browser/test_selector_contract.py::TestObservedPageContracts \
+            tests/browser/test_selector_contract.py::TestExtraStructure

@@ -1,29 +1,28 @@
 import re
-from dataclasses import fields
 
 import pytest
-from selenium.common.exceptions import NoSuchElementException
 
 from justin.browser.event_settings import event_settings_schema
 from justin.browser.event_settings.event_settings_schema import (
-    _CONTENT_TABS, _SECTIONS, EventSettingsSchema, Reorder, _check_first,
-    _set_custom_select, _set_main_section,
+    EventSettingsSchema,
+    _set_custom_select,
 )
 from justin.browser.event_settings.event_settings_settings import (
-    AddressesSettings, CtaSettings, EventSettingsSettings, ExtrasSettings, MessagesSettings,
+    AddressesSettings,
+    CtaSettings,
+    EventSettingsSettings,
+    ExtrasSettings,
+    LinksSettings,
+    MessagesSettings,
+    SettingsMenuSettings,
 )
-from justin.browser.sections.section_settings import MainSection, SectionsConfig
+from justin.browser.sections.section_settings import ContentSettings, SectionsConfig
 from tests.browser.fakes import fast_wait
 
 EVENT_ID = 7
 
 
 pytestmark = pytest.mark.usefixtures("no_pauses")
-
-
-@pytest.fixture(autouse=True)
-def short_state_timeout(monkeypatch):
-    monkeypatch.setattr(event_settings_schema, "_STATE_TIMEOUT", 0.3)
 
 
 class FakeDriver:
@@ -36,6 +35,9 @@ class FakeDriver:
 
     def get(self, url: str) -> None:
         self.urls.append(url)
+
+    def refresh(self) -> None:
+        pass
 
     def find_element(self, by, css: str):
         if css in self.elements:
@@ -115,84 +117,49 @@ def saves(monkeypatch) -> list[str]:
     calls: list[str] = []
 
     monkeypatch.setattr(event_settings_schema, "click_save", lambda driver, wait: calls.append("save"))
-    monkeypatch.setattr(event_settings_schema, "click_save_if_present", lambda driver: calls.append("save_if_present"))
 
     return calls
 
 
-@pytest.mark.parametrize("initial,wanted,clicks", [
-    (False, False, 0),
-    (False, True, 1),
-    (True, False, 1),
-    (True, True, 0),
-])
-class TestApplyCta:
-    def test_state(self, initial, wanted, clicks) -> None:
-        label = FakeLabel(initial)
-        driver = FakeDriver({"groups_edit_header_switch_label_cta": label})
+class TestCurrentPageSwitches:
+    @pytest.mark.parametrize("settings,path,values", [
+        (
+            EventSettingsSettings(settings=SettingsMenuSettings(links=LinksSettings(True))),
+            "links",
+            [("Show in community", True)],
+        ),
+        (
+            EventSettingsSettings(settings=SettingsMenuSettings(cta=CtaSettings(True))),
+            "cta",
+            [("Show action button", True)],
+        ),
+        (
+            EventSettingsSettings(settings=SettingsMenuSettings(addresses=AddressesSettings(False))),
+            "addresses",
+            [("Show in community", False)],
+        ),
+        (
+            EventSettingsSettings(extras=ExtrasSettings(co_creatorship=True, story_replies=False)),
+            "extras",
+            [("Co-creatorship in posts and clips", True), ("Story replies", False)],
+        ),
+    ])
+    def test_routes_values(self, settings, path, values, monkeypatch) -> None:
+        calls = []
 
-        EventSettingsSchema()(EVENT_ID, EventSettingsSettings(cta=CtaSettings(wanted)), driver, fast_wait(driver))
+        monkeypatch.setattr(event_settings_schema, "_save_page_switches",
+                            lambda driver, wait, switches: calls.extend(switches))
+        monkeypatch.setattr(event_settings_schema, "_save_auto_switches",
+                            lambda driver, wait, switches: calls.extend(switches))
 
-        assert label.checkbox.selected == wanted
-        assert len(driver.clicks) == clicks
-        assert driver.urls == ["https://vk.ru/event7/settings/cta"]
+        driver = FakeDriver({"select[id='action_button_action_type']": FakeNative("call_vk")})
 
+        EventSettingsSchema()(EVENT_ID, settings, driver, fast_wait(driver))
 
-@pytest.mark.parametrize("initial,wanted,clicks", [
-    (False, False, 0),
-    (False, True, 2),
-    (True, False, 2),
-    (True, True, 0),
-])
-class TestApplyAddresses:
-    def test_state(self, initial, wanted, clicks, saves) -> None:
-        idd = FakeIdd(initial)
-        driver = FakeDriver({
-            "groups_edit_g_addresses": idd,
-            "#groups_edit_g_addresses_input": FakeHidden(idd),
-        })
+        expected = f"https://vk.ru/event7/settings/{path}"
 
-        EventSettingsSchema()(EVENT_ID, EventSettingsSettings(addresses=AddressesSettings(wanted)), driver, fast_wait(driver))
-
-        assert idd.enabled == wanted
-        assert len(driver.clicks) == clicks  # the wrapper, then the item
-        assert driver.urls == ["https://vk.ru/event7?act=addresses"]
-        assert saves == ["save_if_present"]
-
-
-EXTRAS = {
-    "co_creatorship": "clips_co_ownership_enabled",
-    "story_replies": "stories_replies_enabled",
-    "show_in_left_menu": "show_in_left_menu",
-}
-
-
-class TestApplyExtras:
-    @staticmethod
-    def apply(settings: ExtrasSettings, initial: bool) -> dict[str, FakeLabel]:
-        labels = {testid: FakeLabel(initial) for testid in EXTRAS.values()}
-        driver = FakeDriver(labels)
-
-        EventSettingsSchema()(EVENT_ID, EventSettingsSettings(extras=settings), driver, fast_wait(driver))
-
-        assert driver.urls == ["https://vk.ru/event7/settings/extras"]
-
-        return labels
-
-    @pytest.mark.parametrize("field,testid", EXTRAS.items())
-    @pytest.mark.parametrize("wanted", [False, True])
-    def test_field_goes_to_its_checkbox(self, field, testid, wanted, saves) -> None:
-        labels = self.apply(ExtrasSettings(**{field: wanted}), initial=not wanted)
-
-        changed = {key for key, label in labels.items() if label.checkbox.selected == wanted}
-
-        assert changed == {testid}
-        assert saves == ["save_if_present"]
-
-    def test_none_leaves_everything_alone(self, saves) -> None:
-        labels = self.apply(ExtrasSettings(), initial=True)
-
-        assert all(label.checkbox.selected for label in labels.values())
+        assert calls == values
+        assert driver.urls == [expected]
 
 
 class FakeNative:
@@ -241,6 +208,9 @@ class FakeTextarea:
     def clear(self) -> None:
         self.log.append("clear")
 
+    def get_attribute(self, name: str) -> str:
+        return "hi"
+
 
 class TestApplyMessages:
     @pytest.fixture
@@ -256,7 +226,7 @@ class TestApplyMessages:
 
     @pytest.mark.parametrize("enabled,value", [(False, "0"), (True, "1")])
     def test_enabled_is_the_select_value(self, enabled, value, log) -> None:
-        driver = FakeDriver({})
+        driver = FakeDriver({"settings_messages_enabled": FakeNative(value)})
 
         EventSettingsSchema()(EVENT_ID, EventSettingsSettings(messages=MessagesSettings(enabled)), driver, fast_wait(driver))
 
@@ -266,6 +236,7 @@ class TestApplyMessages:
     def test_first_message_replaces_the_text_before_saving(self, log) -> None:
         driver = FakeDriver({})
         driver.elements["settings_messages_first_message"] = FakeTextarea(log)
+        driver.elements["settings_messages_enabled"] = FakeNative("1")
 
         EventSettingsSchema()(
             EVENT_ID, EventSettingsSettings(messages=MessagesSettings(first_message="hi")), driver, fast_wait(driver),
@@ -274,236 +245,390 @@ class TestApplyMessages:
         assert log[1:] == ["clear", ("type", "hi"), "save"]
 
 
-class TestSectionTables:
-    """The pairs are spelled out on purpose: a swapped testid applies settings to the wrong tab."""
-
-    def test_content_tabs(self) -> None:
-        assert [(name, type(schema).__name__, schema.test_id) for name, schema in _CONTENT_TABS] == [
-            ("posts", "PostsSchema", "content_tabs_wall_cell"),
-            ("photos", "PhotosSchema", "content_tabs_photos_cell"),
-            ("videos", "VideosSchema", "content_tabs_videos_cell"),
-            ("topics", "TopicsSchema", "content_tabs_discussions_cell"),
-            ("music", "MusicSchema", "content_tabs_audios_cell"),
-            ("services", "ServicesSchema", "content_tabs_services_cell"),
-            ("products", "ListSwitchSchema", "content_tabs_market_switch"),
-            ("clips", "ListSwitchSchema", "content_tabs_short_videos_switch"),
-        ]
-
-    def test_sections(self) -> None:
-        assert [(name, type(schema).__name__, schema.test_id) for name, schema in _SECTIONS] == [
-            ("files", "FilesSchema", "files"),
-            ("materials", "MaterialsSchema", "wiki"),
-            ("chats", "ListSwitchSchema", "chats_switch"),
-            ("articles", "ListSwitchSchema", "articles_switch"),
-            ("moments", "ListSwitchSchema", "narratives_switch"),
-        ]
-
-    def test_every_config_field_has_exactly_one_schema(self) -> None:
-        names = [name for name, _ in _CONTENT_TABS + _SECTIONS]
-
-        assert sorted(names + ["main_section"]) == sorted(field.name for field in fields(SectionsConfig))
-
-
-LABELS = {"wall": "Posts", "photos": "Photos", "videos": "Videos"}
-
-
-class ReorderPage:
-    """Content tabs: reorder mode, a pending order, and the order that survived the save."""
-
-    def __init__(self, saved: list[str], toggle_enabled: bool = True,
-                 drag_lands: bool = True, movable: list[str] | None = None) -> None:
-        self.saved = saved
-        self.order = list(saved)
-        self.movable = movable or saved
-        self.toggle_enabled = toggle_enabled
-        self.drag_lands = drag_lands
-        self.reorder = False
-        self.dialog = False
-        self.drags: list[int] = []
-
-
-class FakeCell:
-    def __init__(self, label: str) -> None:
-        if label:
-            self.text = f"{label}\n3 items"
-        else:
-            self.text = ""
-
-
-class FakeToggle:
-    def __init__(self, page: ReorderPage) -> None:
-        self.page = page
-
-    def is_enabled(self) -> bool:
-        return self.page.toggle_enabled
-
-    def click(self) -> None:
-        if self.page.reorder:
-            self.page.dialog = True
-
-        self.page.reorder = not self.page.reorder
-
-
-class FakeConfirm:
-    def __init__(self, page: ReorderPage, commits: bool) -> None:
-        self.page = page
-        self.commits = commits
-
-    def click(self) -> None:
-        if self.commits:
-            self.page.saved = list(self.page.order)
-
-        self.page.dialog = False
-
-
-class FakeDialog:
-    """A hidden dialog stays in the DOM too; confirming it saves nothing."""
-
-    def __init__(self, page: ReorderPage, displayed: bool) -> None:
-        self.page = page
-        self.displayed = displayed
-
-    def is_displayed(self) -> bool:
-        return self.displayed
-
-    def find_element(self, by, css: str) -> FakeConfirm:
-        assert css == "[data-testid='form_modal_save']"
-
-        return FakeConfirm(self.page, self.displayed)
-
-
-class ReorderDriver:
-    def __init__(self, page: ReorderPage) -> None:
-        self.page = page
-        self.urls: list[str] = []
-
-    def get(self, url: str) -> None:
-        self.urls.append(url)
-        self.page.order = list(self.page.saved)
-        self.page.reorder = False
-        self.page.dialog = False
-
-    def find_element(self, by, css: str):
-        if css == Reorder.TOGGLE[1]:
-            return FakeToggle(self.page)
-
-        if css == Reorder.LIST[1]:
-            assert self.page.reorder
-
-            return "list"
-
-        value = re.fullmatch(r"\[data-testid='content_tabs_(\w+)_cell'\]", css)
-
-        assert value is not None
-
-        return FakeCell(LABELS[value[1]])
-
-    def find_elements(self, by, css: str) -> list:
-        if css == Reorder.TAB_CELLS[1]:
-            # A tab that cannot be moved may stand first outside reorder mode.
-            return [FakeCell("Info")] + [FakeCell(label) for label in self.page.order]
-
-        if self.page.dialog:
-            return [FakeDialog(self.page, displayed=False), FakeDialog(self.page, displayed=True)]
-
-        return []
-
-    def execute_script(self, script: str, element) -> list[FakeCell]:
-        movable = [label for label in self.page.order if label in self.page.movable]
-
-        return [FakeCell("")] + [FakeCell(label) for label in movable]
-
-
-class TestCheckFirst:
-    def test_first_passes(self) -> None:
-        _check_first(["Photos", "Posts"], "Photos", "after drag")
-
-    def test_other_first_raises_with_stage(self) -> None:
-        with pytest.raises(ValueError, match="after save"):
-            _check_first(["Posts", "Photos"], "Photos", "after save")
-
-
-class TestSetMainSection:
-    @pytest.fixture(autouse=True)
-    def fake_drag(self, monkeypatch) -> None:
-        def drag(driver: ReorderDriver, cell: FakeCell, position: int) -> None:
-            page = driver.page
-            label = cell.text.splitlines()[0]
-
-            page.drags.append(position)
-
-            if page.drag_lands:
-                page.order.remove(label)
-                page.order.insert(0, label)
-
-        monkeypatch.setattr(event_settings_schema, "_drag_to_top", drag)
-
-    @staticmethod
-    def run(page: ReorderPage, section: MainSection = MainSection.PHOTOS) -> ReorderDriver:
-        driver = ReorderDriver(page)
-
-        _set_main_section(driver, fast_wait(driver), EVENT_ID, section)
-
-        return driver
-
-    def test_tab_is_dragged_and_saved_first(self) -> None:
-        page = ReorderPage(["Posts", "Videos", "Photos"])
-
-        driver = self.run(page)
-
-        assert page.saved == ["Photos", "Posts", "Videos"]
-        assert page.drags == [2]
-        assert driver.urls == ["https://vk.ru/event7/settings/content_tabs"] * 2
-
-    def test_tab_already_first_is_not_dragged(self) -> None:
-        page = ReorderPage(["Photos", "Posts"])
-
-        self.run(page)
-
-        assert page.drags == []
-        assert page.saved == ["Photos", "Posts"]
-
-    def test_drag_that_did_not_land_raises(self) -> None:
-        with pytest.raises(ValueError, match="after drag"):
-            self.run(ReorderPage(["Posts", "Photos"], drag_lands=False))
-
-    def test_order_lost_on_save_raises(self, monkeypatch) -> None:
-        """Without confirming the warning dialog the order rolls back."""
-        monkeypatch.setattr(event_settings_schema, "_confirm_reorder", lambda driver: None)
-
-        with pytest.raises(ValueError, match="after save"):
-            self.run(ReorderPage(["Posts", "Photos"]))
-
-    def test_tab_missing_from_reorder_list_raises(self) -> None:
-        with pytest.raises(NoSuchElementException):
-            self.run(ReorderPage(["Posts", "Photos"], movable=["Posts", "Videos"]))
-
-    def test_disabled_reorder_leaves_the_page_alone(self) -> None:
-        page = ReorderPage(["Posts", "Photos"], toggle_enabled=False)
-
-        driver = self.run(page)
-
-        assert not page.reorder
-        assert page.saved == ["Posts", "Photos"]
-        assert driver.urls == ["https://vk.ru/event7/settings/content_tabs"]
-
-
 class TestApplySectionsMain:
-    @pytest.mark.parametrize("section,applied", [
-        (None, []),
-        (MainSection.PHOTOS, [MainSection.PHOTOS]),
-    ])
-    def test_main_section_is_applied_only_when_set(self, section, applied, monkeypatch) -> None:
-        calls: list = []
-
-        monkeypatch.setattr(event_settings_schema, "_set_main_section",
-                            lambda driver, wait, event_id, value: calls.append(value))
-
+    def test_no_main_section_does_not_open_a_page(self) -> None:
         driver = FakeDriver({})
 
         EventSettingsSchema()(
-            EVENT_ID, EventSettingsSettings(sections=SectionsConfig(main_section=section)), driver, fast_wait(driver),
+            EVENT_ID, EventSettingsSettings(settings=SettingsMenuSettings(sections=SectionsConfig())), driver, fast_wait(driver),
         )
 
-        assert calls == applied
         assert driver.urls == []
+
+
+def test_sections_are_routed_to_current_pages(monkeypatch) -> None:
+    from justin.browser.sections.section_settings import PhotosSettings, PostsSettings, TopicsSettings
+
+    calls = []
+
+    monkeypatch.setattr(event_settings_schema.SectionSchema, "__call__",
+                        lambda self, value, driver, wait: calls.append((driver.urls[-1], self.label)))
+    driver = FakeDriver({})
+
+    EventSettingsSchema()(
+        EVENT_ID,
+        EventSettingsSettings(settings=SettingsMenuSettings(
+            content=ContentSettings(posts=PostsSettings()),
+            sections=SectionsConfig(photos=PhotosSettings(), topics=TopicsSettings()),
+        )),
+        driver, fast_wait(driver),
+    )
+
+    assert calls == [
+        ("https://vk.ru/event7/settings/content_tabs", "Посты"),
+        ("https://vk.ru/event7/settings/sections", "Фото"),
+        ("https://vk.ru/event7/settings/sections", "Обсуждения"),
+    ]
+
+
+class TestSaveCurrentPageSwitches:
+    class Switch:
+        def __init__(self, value: bool) -> None:
+            self.value = value
+
+        def get_attribute(self, name: str) -> str:
+            assert name == "aria-checked"
+
+            return str(self.value).lower()
+
+    class Driver:
+        def __init__(self, switch) -> None:
+            self.switch = switch
+            self.refreshes = 0
+
+        def execute_script(self, script, switch) -> None:
+            switch.value = not switch.value
+
+        def refresh(self) -> None:
+            self.refreshes += 1
+
+    @pytest.mark.parametrize("initial,wanted", [(False, False), (False, True), (True, False), (True, True)])
+    def test_saves_only_changed_values(self, initial, wanted, monkeypatch) -> None:
+        switch = self.Switch(initial)
+        driver = self.Driver(switch)
+        saves = []
+
+        monkeypatch.setattr(event_settings_schema, "_page_switch", lambda driver, label: switch)
+        monkeypatch.setattr(event_settings_schema, "click_save", lambda driver, wait: saves.append(True))
+
+        event_settings_schema._save_page_switches(driver, fast_wait(driver), [("label", wanted)])
+
+        assert switch.value == wanted
+        assert len(saves) == int(initial != wanted)
+        assert driver.refreshes == int(initial != wanted)
+
+    def test_rejects_unsaved_value(self, monkeypatch) -> None:
+        switch = self.Switch(False)
+        driver = self.Driver(switch)
+
+        monkeypatch.setattr(event_settings_schema, "_page_switch", lambda driver, label: switch)
+        monkeypatch.setattr(event_settings_schema, "click_save", lambda driver, wait: None)
+        monkeypatch.setattr(driver, "refresh", lambda: setattr(switch, "value", False))
+
+        with pytest.raises(ValueError, match="after saving"):
+            event_settings_schema._save_page_switches(driver, fast_wait(driver), [("label", True)])
+
+    @pytest.mark.parametrize("explicit_save", [False, True])
+    def test_all_switches_are_applied_and_verified(self, explicit_save, monkeypatch) -> None:
+        switches = {name: self.Switch(False) for name in ("first", "second")}
+        driver = self.Driver(None)
+        saves = []
+
+        monkeypatch.setattr(event_settings_schema, "_page_switch", lambda driver, label: switches[label])
+        monkeypatch.setattr(event_settings_schema, "click_save", lambda driver, wait: saves.append(True))
+
+        event_settings_schema._save_switches(
+            driver, fast_wait(driver), [("first", True), ("second", True)], explicit_save,
+        )
+
+        expected_saves = []
+
+        if explicit_save:
+            expected_saves = [True]
+
+        assert all(switch.value for switch in switches.values())
+        assert saves == expected_saves
+        assert driver.refreshes == 1
+
+
+
+@pytest.mark.parametrize("name", ["followers", "chats", "apps", "event_log"])
+def test_unsupported_top_level_page_is_rejected_before_navigation(name) -> None:
+    driver = FakeDriver({})
+    settings = EventSettingsSettings(**{name: object()})
+
+    with pytest.raises(NotImplementedError, match=name):
+        EventSettingsSchema()(EVENT_ID, settings, driver, fast_wait(driver))
+
+    assert driver.urls == []
+
+
+@pytest.mark.parametrize("name", ["menu"])
+def test_unsupported_nested_page_is_rejected_before_navigation(name) -> None:
+    driver = FakeDriver({})
+    settings = EventSettingsSettings(settings=SettingsMenuSettings(**{name: object()}))
+
+    with pytest.raises(NotImplementedError, match=name):
+        EventSettingsSchema()(EVENT_ID, settings, driver, fast_wait(driver))
+
+    assert driver.urls == []
+
+
+def test_age_saves_only_its_own_section(monkeypatch) -> None:
+    from unittest.mock import Mock
+    from justin.browser.event_settings.event_settings_settings import AgeRestriction
+
+    radio = Mock()
+    radio.is_selected.side_effect = [False, True]
+    section = Mock()
+    radio.find_element.return_value = section
+    driver = Mock()
+    monkeypatch.setattr(event_settings_schema, "present", lambda wait, selector: radio)
+    monkeypatch.setattr(event_settings_schema, "pause", lambda seconds: None)
+
+    event_settings_schema._set_age_restriction(driver, Mock(), AgeRestriction.RESTRICTION_18)
+
+    radio.find_element.assert_called_once_with("xpath", "ancestor::section[1]")
+    section.find_element.assert_called_once_with("css selector", "button[type='submit']")
+    driver.refresh.assert_called_once()
+
+
+def test_rss_enable_without_url_does_not_click(monkeypatch) -> None:
+    from unittest.mock import Mock
+
+    switch = Mock()
+    switch.get_attribute.return_value = "false"
+    section = Mock()
+    switch.find_element.return_value = section
+    section.find_element.return_value.get_attribute.return_value = ""
+    monkeypatch.setattr(event_settings_schema, "found", lambda wait, finder: switch)
+    driver = Mock()
+
+    with pytest.raises(ValueError, match="without a configured feed URL"):
+        event_settings_schema._set_rss(driver, Mock(), ExtrasSettings(rss=True))
+
+    driver.execute_script.assert_not_called()
+
+
+def test_widget_values_are_verified_after_reload(monkeypatch) -> None:
+    from unittest.mock import Mock
+
+    driver = FakeDriver({})
+    driver.refresh = Mock()
+    widget = FakeCheckbox(False)
+    driver.elements["settings_messages_enabled"] = FakeNative("1")
+    driver.elements["settings_messages_widget_enabled"] = widget
+    text = Mock()
+    text.get_attribute.return_value = "lost"
+    driver.elements["settings_messages_widget_offline_info"] = text
+
+    monkeypatch.setattr(event_settings_schema, "_set_custom_select", lambda *args: None)
+    monkeypatch.setattr(event_settings_schema, "click_save", lambda *args: None)
+    settings = EventSettingsSettings(messages=MessagesSettings(widget_enabled=True, widget_offline_info="away"))
+
+    with pytest.raises(ValueError, match="widget_offline_info"):
+        EventSettingsSchema()(EVENT_ID, settings, driver, fast_wait(driver))
+
+    assert widget.is_selected()
+    driver.refresh.assert_called_once()
+
+
+def test_cta_uses_native_select_to_check_option_before_clicking(monkeypatch) -> None:
+    from unittest.mock import Mock
+    from justin.browser.event_settings.event_settings_settings import ActionType
+
+    native = Mock()
+    native.get_attribute.return_value = "call_vk"
+    native.find_elements.return_value = []
+    driver = FakeDriver({"select[id='action_button_action_type']": native})
+    monkeypatch.setattr(event_settings_schema, "_set_page_switch", lambda *args: False)
+    save = Mock()
+    monkeypatch.setattr(event_settings_schema, "click_save", save)
+
+    with pytest.raises(ValueError, match="action_button_action_type"):
+        event_settings_schema.CtaSchema()(
+            EVENT_ID, CtaSettings(True, action_type=ActionType.EMAIL, action_value="test@example.org"), driver, fast_wait(driver),
+        )
+
+    save.assert_not_called()
+    assert not driver.clicks
+
+
+def test_cta_rejects_missing_email_before_changing_switch(monkeypatch) -> None:
+    from unittest.mock import Mock
+
+    driver = Mock()
+    select, email = Mock(), Mock()
+    select.get_attribute.return_value = "send_email"
+    email.get_attribute.return_value = ""
+
+    def find_field(wait, selector):
+        if "email" in selector[1]:
+            return email
+
+        return select
+
+    monkeypatch.setattr(event_settings_schema, "present", find_field)
+    monkeypatch.setattr(event_settings_schema, "wait_for_content", lambda wait: None)
+
+    with pytest.raises(ValueError, match="without an email address"):
+        event_settings_schema.CtaSchema()(EVENT_ID, CtaSettings(enabled=True), driver, Mock())
+
+    driver.execute_script.assert_not_called()
+
+
+def test_rss_checks_requested_options_after_reload(monkeypatch) -> None:
+    from unittest.mock import Mock
+
+    switch = Mock()
+    switch.get_attribute.return_value = "true"
+    section = switch.find_element.return_value
+    section.find_element.return_value.get_attribute.return_value = "https://example.org/feed"
+    first, second = FakeCheckbox(False), FakeCheckbox(False)
+    section.find_elements.side_effect = [[first, second], [FakeCheckbox(False), FakeCheckbox(False)]]
+    monkeypatch.setattr(event_settings_schema, "_page_switch", lambda *args: switch)
+    driver = FakeDriver({})
+    driver.refresh = Mock()
+
+    with pytest.raises(ValueError, match="RSS option did not persist"):
+        event_settings_schema._set_rss(driver, fast_wait(driver), ExtrasSettings(rss_publish_as_article=True))
+
+    driver.refresh.assert_called_once()
+    assert first.is_selected()
+    assert not second.is_selected()
+
+
+def test_page_switch_uses_unambiguous_structural_match() -> None:
+    from unittest.mock import Mock
+
+    switch = Mock()
+    switch.is_displayed.return_value = True
+    driver = Mock()
+    driver.find_elements.return_value = [switch]
+
+    assert event_settings_schema._page_switch(driver, "Show action button") is switch
+    driver.find_element.assert_not_called()
+
+
+def test_rss_switch_uses_url_section() -> None:
+    from unittest.mock import Mock
+
+    switch = Mock()
+    switch.is_displayed.return_value = True
+    driver = Mock()
+    driver.find_elements.return_value = [switch]
+
+    assert event_settings_schema._page_switch(driver, "Import to community") is switch
+    driver.find_elements.assert_called_once_with(
+        "css selector", "[role='main'] section:has(input[type='url']) [role='switch']",
+    )
+
+
+def test_cta_validation_happens_before_other_page_navigation() -> None:
+    from justin.browser.event_setup.event_setup_settings import EventSetupSettings
+
+    driver = FakeDriver({})
+    settings = EventSettingsSettings(settings=SettingsMenuSettings(
+        general=EventSetupSettings(),
+        cta=CtaSettings(False, button_text="Write"),
+    ))
+
+    with pytest.raises(ValueError, match="disabled action button"):
+        EventSettingsSchema()(EVENT_ID, settings, driver, fast_wait(driver))
+
+    assert driver.urls == []
+
+
+def test_messages_rejects_unsaved_enabled(monkeypatch) -> None:
+    driver = FakeDriver({"settings_messages_enabled": FakeNative("1")})
+    monkeypatch.setattr(event_settings_schema, "_set_custom_select", lambda *args: None)
+    monkeypatch.setattr(event_settings_schema, "click_save", lambda *args: None)
+
+    with pytest.raises(ValueError, match="Messages setting did not persist"):
+        event_settings_schema.MessagesSchema()(EVENT_ID, MessagesSettings(enabled=False), driver, fast_wait(driver))
+
+
+def test_invalid_switch_state_after_reload_is_not_false(monkeypatch) -> None:
+    switch = TestSaveCurrentPageSwitches.Switch(True)
+    driver = TestSaveCurrentPageSwitches.Driver(switch)
+    monkeypatch.setattr(event_settings_schema, "_page_switch", lambda *args: switch)
+    monkeypatch.setattr(event_settings_schema, "click_save", lambda *args: None)
+    monkeypatch.setattr(driver, "refresh", lambda: setattr(switch, "value", None))
+
+    with pytest.raises(ValueError, match="Invalid state"):
+        event_settings_schema._save_page_switches(driver, fast_wait(driver), [("label", False)])
+
+
+def test_page_switch_accepts_unique_hidden_native_input() -> None:
+    from unittest.mock import Mock
+
+    switch = Mock()
+    switch.is_displayed.return_value = False
+    driver = Mock()
+    driver.find_elements.return_value = [switch]
+
+    assert event_settings_schema._page_switch(driver, "Show in community") is switch
+    driver.find_element.assert_not_called()
+
+
+def test_priority_prefers_icon_and_falls_back_to_english() -> None:
+    from unittest.mock import Mock
+    from justin.browser.event_settings.event_settings_settings import PriorityBlock
+
+    icon_button = Mock(text="Другой язык")
+    icon_button.is_displayed.return_value = True
+    icon_button.find_elements.return_value = [object()]
+    driver = Mock()
+    driver.find_elements.return_value = [icon_button]
+
+    assert event_settings_schema._priority_button(driver, PriorityBlock.PRODUCTS) is icon_button
+
+    icon_button.find_elements.return_value = []
+    icon_button.text = "Products"
+
+    assert event_settings_schema._priority_button(driver, PriorityBlock.PRODUCTS) is icon_button
+
+
+def test_cta_switching_to_email_without_address_rejected_before_switch(monkeypatch) -> None:
+    from unittest.mock import Mock
+
+    from justin.browser.event_settings.event_settings_settings import ActionType
+
+    select = Mock()
+    select.get_attribute.return_value = "call_vk"
+    email = Mock()
+    email.get_attribute.return_value = ""
+    driver = Mock()
+    switched = Mock(side_effect=RuntimeError("switch was changed"))
+
+    def find_field(wait, selector):
+        if "email" in selector[1]:
+            return email
+
+        return select
+
+    monkeypatch.setattr(event_settings_schema, "present", find_field)
+    monkeypatch.setattr(event_settings_schema, "wait_for_content", lambda wait: None)
+    monkeypatch.setattr(event_settings_schema, "_set_page_switch", switched)
+
+    with pytest.raises(ValueError, match="without an email address"):
+        event_settings_schema.CtaSchema()(EVENT_ID, CtaSettings(True, action_type=ActionType.EMAIL), driver, Mock())
+
+    switched.assert_not_called()
+
+
+def test_live_cta_case_uses_synthetic_email_without_existing_configuration() -> None:
+    from unittest.mock import Mock
+
+    from justin.browser.event_settings.event_settings_settings import ActionType
+    from tests.browser.test_apply_settings_integration import TestApplySettings
+
+    browser = Mock()
+
+    TestApplySettings().test_cta(browser, 7)
+
+    settings = browser.apply_settings.call_args.args[1].settings.cta
+
+    assert settings.enabled is True
+    assert settings.action_type is ActionType.EMAIL
+    assert settings.action_value == "test@example.org"
