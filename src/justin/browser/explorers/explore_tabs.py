@@ -15,7 +15,7 @@ from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.support.ui import WebDriverWait
 
 from justin.browser.explorers.inventory_validation import validate_inventory
-from justin.browser.event_settings.page_catalog import PAGES
+from justin.browser.explorers.inventory_constants import PAGE_ROUTES
 from justin.browser.event_setup.event_setup_schema import Selectors
 from justin.browser.shared.elements import by_xpath
 from justin.browser.vk_browser import VKBrowser
@@ -151,7 +151,7 @@ def _route(url: str, event_id: int) -> str | None:
 def inventory(event_id: int, driver, timeout: float = 20, routes: tuple[str, ...] | None = None,
               follow_discovered: bool = True) -> dict:
     if routes is None:
-        routes = tuple(page.route for page in PAGES)
+        routes = PAGE_ROUTES
 
     pending = deque(routes)
     visited = set()

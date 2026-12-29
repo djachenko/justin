@@ -1,7 +1,6 @@
 """Validate structural VK inventory snapshots without using their personal values."""
 
 
-from justin.browser.event_settings.page_catalog import PAGES
 from justin.browser.explorers.inventory_constants import (
     AGE_RESTRICTION_NAMES,
     COMMENT_FIELDS,
@@ -9,6 +8,7 @@ from justin.browser.explorers.inventory_constants import (
     CTA_SELECTS,
     MESSAGE_WIDGET_FIELDS,
     PAGE_MATCHES,
+    PAGE_ROUTES,
     SECTION_LABELS,
     SETTINGS_LABELS,
     SWITCH_COUNTS,
@@ -57,7 +57,7 @@ def validate_inventory(snapshot: dict) -> list[str]:
         if actual != count:
             issues.append(f"{route}: expected {count} {attributes}, got {actual}")
 
-    routes = {page.route or "settings" for page in PAGES}
+    routes = {route or "settings" for route in PAGE_ROUTES}
     valid = {route: page_for(route) for route in sorted(routes)}
 
     for route in sorted(set(pages) - routes):

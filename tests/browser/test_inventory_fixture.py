@@ -79,7 +79,7 @@ def test_addresses_allow_optional_switch_but_require_unique_visibility_switch() 
                for issue in validate_inventory(snapshot))
 
 
-def test_every_catalog_page_is_required_even_without_inputs() -> None:
+def test_every_inventory_route_is_required_even_without_inputs() -> None:
     from justin.browser.explorers.inventory_validation import validate_inventory
 
     snapshot = json.loads(FIXTURE.read_text(encoding="utf-8"))
@@ -113,3 +113,9 @@ def test_widget_and_cta_controls_are_distinguished_by_tag_and_id() -> None:
 
     for field in ("action_button_action_type", "widget_domains", "event_cover", "link_items"):
         assert any(field in issue for issue in issues), issues
+
+
+def test_inventory_routes_are_unique() -> None:
+    from justin.browser.explorers.inventory_constants import PAGE_ROUTES
+
+    assert len(PAGE_ROUTES) == len(set(PAGE_ROUTES))

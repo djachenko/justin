@@ -1,5 +1,28 @@
 """Expected structure of observed VK settings pages."""
 
+# Settings routes inspected by the read-only inventory.
+PAGE_ROUTES = (
+    "",
+    "cta",
+    "primary_block",
+    "content_tabs",
+    "sections",
+    "links",
+    "addresses",
+    "menu",
+    "subscribers",
+    "managers",
+    "requests",
+    "comments",
+    "comments_edit",
+    "messages",
+    "bots",
+    "chats",
+    "apps",
+    "extras",
+    "event_log",
+)
+
 SETTINGS_LABELS = (
     ("Название", "Name"),
     ("Описание", "Description"),

@@ -1,4 +1,3 @@
-from justin.browser.event_settings.page_catalog import PageDescription
 from justin.browser.explorers import explore_tabs
 
 
@@ -12,7 +11,7 @@ def test_only_event_settings_routes_are_included() -> None:
 
 
 def test_inventory_follows_new_routes_and_reports_redirect(monkeypatch) -> None:
-    monkeypatch.setattr(explore_tabs, "PAGES", (PageDescription("", "settings"),))
+    monkeypatch.setattr(explore_tabs, "PAGE_ROUTES", ("",))
     monkeypatch.setattr(explore_tabs, "PAGE_CONTROLS", {})
 
     class Driver:
