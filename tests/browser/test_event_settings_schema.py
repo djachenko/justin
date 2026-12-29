@@ -4,10 +4,17 @@ import pytest
 
 from justin.browser.event_settings import event_settings_schema
 from justin.browser.event_settings.event_settings_schema import (
-    EventSettingsSchema, _set_custom_select,
+    EventSettingsSchema,
+    _set_custom_select,
 )
 from justin.browser.event_settings.event_settings_settings import (
-    AddressesSettings, CtaSettings, EventSettingsSettings, ExtrasSettings, LinksSettings, MessagesSettings, SettingsMenuSettings,
+    AddressesSettings,
+    CtaSettings,
+    EventSettingsSettings,
+    ExtrasSettings,
+    LinksSettings,
+    MessagesSettings,
+    SettingsMenuSettings,
 )
 from justin.browser.sections.section_settings import ContentSettings, SectionsConfig
 from tests.browser.fakes import fast_wait
@@ -116,24 +123,42 @@ def saves(monkeypatch) -> list[str]:
 
 class TestCurrentPageSwitches:
     @pytest.mark.parametrize("settings,path,values", [
-        (EventSettingsSettings(settings=SettingsMenuSettings(links=LinksSettings(True))), "links", [("Show in community", True)]),
-        (EventSettingsSettings(settings=SettingsMenuSettings(cta=CtaSettings(True))), "cta", [("Show action button", True)]),
-        (EventSettingsSettings(settings=SettingsMenuSettings(addresses=AddressesSettings(False))), "addresses", [("Show in community", False)]),
-        (EventSettingsSettings(extras=ExtrasSettings(co_creatorship=True, story_replies=False)), "extras",
-         [("Co-creatorship in posts and clips", True), ("Story replies", False)]),
+        (
+            EventSettingsSettings(settings=SettingsMenuSettings(links=LinksSettings(True))),
+            "links",
+            [("Show in community", True)],
+        ),
+        (
+            EventSettingsSettings(settings=SettingsMenuSettings(cta=CtaSettings(True))),
+            "cta",
+            [("Show action button", True)],
+        ),
+        (
+            EventSettingsSettings(settings=SettingsMenuSettings(addresses=AddressesSettings(False))),
+            "addresses",
+            [("Show in community", False)],
+        ),
+        (
+            EventSettingsSettings(extras=ExtrasSettings(co_creatorship=True, story_replies=False)),
+            "extras",
+            [("Co-creatorship in posts and clips", True), ("Story replies", False)],
+        ),
     ])
     def test_routes_values(self, settings, path, values, monkeypatch) -> None:
         calls = []
+
         monkeypatch.setattr(event_settings_schema, "_save_page_switches",
                             lambda driver, wait, switches: calls.extend(switches))
         monkeypatch.setattr(event_settings_schema, "_save_auto_switches",
                             lambda driver, wait, switches: calls.extend(switches))
+
         driver = FakeDriver({"select[id='action_button_action_type']": FakeNative("call_vk")})
 
         EventSettingsSchema()(EVENT_ID, settings, driver, fast_wait(driver))
 
-        assert calls == values
         expected = f"https://vk.ru/event7/settings/{path}"
+
+        assert calls == values
         assert driver.urls == [expected]
 
 
@@ -231,19 +256,21 @@ class TestApplySectionsMain:
         assert driver.urls == []
 
 
-
 def test_sections_are_routed_to_current_pages(monkeypatch) -> None:
     from justin.browser.sections.section_settings import PhotosSettings, PostsSettings, TopicsSettings
 
     calls = []
+
     monkeypatch.setattr(event_settings_schema.SectionSchema, "__call__",
                         lambda self, value, driver, wait: calls.append((driver.urls[-1], self.label)))
     driver = FakeDriver({})
 
     EventSettingsSchema()(
         EVENT_ID,
-        EventSettingsSettings(settings=SettingsMenuSettings(content=ContentSettings(posts=PostsSettings()),
-                                                             sections=SectionsConfig(photos=PhotosSettings(), topics=TopicsSettings()))),
+        EventSettingsSettings(settings=SettingsMenuSettings(
+            content=ContentSettings(posts=PostsSettings()),
+            sections=SectionsConfig(photos=PhotosSettings(), topics=TopicsSettings()),
+        )),
         driver, fast_wait(driver),
     )
 
@@ -261,6 +288,7 @@ class TestSaveCurrentPageSwitches:
 
         def get_attribute(self, name: str) -> str:
             assert name == "aria-checked"
+
             return str(self.value).lower()
 
     class Driver:
@@ -279,6 +307,7 @@ class TestSaveCurrentPageSwitches:
         switch = self.Switch(initial)
         driver = self.Driver(switch)
         saves = []
+
         monkeypatch.setattr(event_settings_schema, "_page_switch", lambda driver, label: switch)
         monkeypatch.setattr(event_settings_schema, "click_save", lambda driver, wait: saves.append(True))
 
@@ -291,6 +320,7 @@ class TestSaveCurrentPageSwitches:
     def test_rejects_unsaved_value(self, monkeypatch) -> None:
         switch = self.Switch(False)
         driver = self.Driver(switch)
+
         monkeypatch.setattr(event_settings_schema, "_page_switch", lambda driver, label: switch)
         monkeypatch.setattr(event_settings_schema, "click_save", lambda driver, wait: None)
         monkeypatch.setattr(driver, "refresh", lambda: setattr(switch, "value", False))
@@ -303,6 +333,7 @@ class TestSaveCurrentPageSwitches:
         switches = {name: self.Switch(False) for name in ("first", "second")}
         driver = self.Driver(None)
         saves = []
+
         monkeypatch.setattr(event_settings_schema, "_page_switch", lambda driver, label: switches[label])
         monkeypatch.setattr(event_settings_schema, "click_save", lambda driver, wait: saves.append(True))
 
@@ -310,8 +341,13 @@ class TestSaveCurrentPageSwitches:
             driver, fast_wait(driver), [("first", True), ("second", True)], explicit_save,
         )
 
+        expected_saves = []
+
+        if explicit_save:
+            expected_saves = [True]
+
         assert all(switch.value for switch in switches.values())
-        assert saves == ([True] if explicit_save else [])
+        assert saves == expected_saves
         assert driver.refreshes == 1
 
 
@@ -411,7 +447,7 @@ def test_cta_uses_native_select_to_check_option_before_clicking(monkeypatch) -> 
 
     with pytest.raises(ValueError, match="action_button_action_type"):
         event_settings_schema.CtaSchema()(
-            EVENT_ID, CtaSettings(True, action_type=ActionType.EMAIL), driver, fast_wait(driver),
+            EVENT_ID, CtaSettings(True, action_type=ActionType.EMAIL, action_value="test@example.org"), driver, fast_wait(driver),
         )
 
     save.assert_not_called()
@@ -425,8 +461,14 @@ def test_cta_rejects_missing_email_before_changing_switch(monkeypatch) -> None:
     select, email = Mock(), Mock()
     select.get_attribute.return_value = "send_email"
     email.get_attribute.return_value = ""
-    monkeypatch.setattr(event_settings_schema, "present",
-                        lambda wait, selector: email if "email" in selector[1] else select)
+
+    def find_field(wait, selector):
+        if "email" in selector[1]:
+            return email
+
+        return select
+
+    monkeypatch.setattr(event_settings_schema, "present", find_field)
     monkeypatch.setattr(event_settings_schema, "wait_for_content", lambda wait: None)
 
     with pytest.raises(ValueError, match="without an email address"):
@@ -501,6 +543,7 @@ def test_messages_rejects_unsaved_enabled(monkeypatch) -> None:
     driver = FakeDriver({"settings_messages_enabled": FakeNative("1")})
     monkeypatch.setattr(event_settings_schema, "_set_custom_select", lambda *args: None)
     monkeypatch.setattr(event_settings_schema, "click_save", lambda *args: None)
+
     with pytest.raises(ValueError, match="Messages setting did not persist"):
         event_settings_schema.MessagesSchema()(EVENT_ID, MessagesSettings(enabled=False), driver, fast_wait(driver))
 
@@ -511,6 +554,7 @@ def test_invalid_switch_state_after_reload_is_not_false(monkeypatch) -> None:
     monkeypatch.setattr(event_settings_schema, "_page_switch", lambda *args: switch)
     monkeypatch.setattr(event_settings_schema, "click_save", lambda *args: None)
     monkeypatch.setattr(driver, "refresh", lambda: setattr(switch, "value", None))
+
     with pytest.raises(ValueError, match="Invalid state"):
         event_settings_schema._save_page_switches(driver, fast_wait(driver), [("label", False)])
 
@@ -522,6 +566,7 @@ def test_page_switch_accepts_unique_hidden_native_input() -> None:
     switch.is_displayed.return_value = False
     driver = Mock()
     driver.find_elements.return_value = [switch]
+
     assert event_settings_schema._page_switch(driver, "Show in community") is switch
     driver.find_element.assert_not_called()
 
@@ -535,8 +580,55 @@ def test_priority_prefers_icon_and_falls_back_to_english() -> None:
     icon_button.find_elements.return_value = [object()]
     driver = Mock()
     driver.find_elements.return_value = [icon_button]
+
     assert event_settings_schema._priority_button(driver, PriorityBlock.PRODUCTS) is icon_button
 
     icon_button.find_elements.return_value = []
     icon_button.text = "Products"
+
     assert event_settings_schema._priority_button(driver, PriorityBlock.PRODUCTS) is icon_button
+
+
+def test_cta_switching_to_email_without_address_rejected_before_switch(monkeypatch) -> None:
+    from unittest.mock import Mock
+
+    from justin.browser.event_settings.event_settings_settings import ActionType
+
+    select = Mock()
+    select.get_attribute.return_value = "call_vk"
+    email = Mock()
+    email.get_attribute.return_value = ""
+    driver = Mock()
+    switched = Mock(side_effect=RuntimeError("switch was changed"))
+
+    def find_field(wait, selector):
+        if "email" in selector[1]:
+            return email
+
+        return select
+
+    monkeypatch.setattr(event_settings_schema, "present", find_field)
+    monkeypatch.setattr(event_settings_schema, "wait_for_content", lambda wait: None)
+    monkeypatch.setattr(event_settings_schema, "_set_page_switch", switched)
+
+    with pytest.raises(ValueError, match="without an email address"):
+        event_settings_schema.CtaSchema()(EVENT_ID, CtaSettings(True, action_type=ActionType.EMAIL), driver, Mock())
+
+    switched.assert_not_called()
+
+
+def test_live_cta_case_uses_synthetic_email_without_existing_configuration() -> None:
+    from unittest.mock import Mock
+
+    from justin.browser.event_settings.event_settings_settings import ActionType
+    from tests.browser.test_apply_settings_integration import TestApplySettings
+
+    browser = Mock()
+
+    TestApplySettings().test_cta(browser, 7)
+
+    settings = browser.apply_settings.call_args.args[1].settings.cta
+
+    assert settings.enabled is True
+    assert settings.action_type is ActionType.EMAIL
+    assert settings.action_value == "test@example.org"

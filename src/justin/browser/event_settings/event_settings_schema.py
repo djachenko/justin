@@ -1,5 +1,6 @@
 """Top-level schema for configuring a VK event after creation."""
 from dataclasses import dataclass
+from typing import Callable
 
 from selenium.webdriver.chrome.webdriver import WebDriver
 from selenium.webdriver.remote.webelement import WebElement
@@ -30,6 +31,40 @@ class Pages:
     SECTIONS = VK_URL + "/event{event_id}/settings/sections"
 
 
+_SWITCH_LABELS = {
+    "Co-creatorship in posts and clips": "Соавторство в постах и клипах",
+    "Story replies": "Ответы на истории",
+    "Show in community": "Показывать в сообществе",
+    "Show community in left menu of VK": "Показывать сообщество в левом меню ВКонтакте",
+}
+
+_AGE_RESTRICTION_NAMES = {
+    AgeRestriction.NO_RESTRICTION: "no-restrictions",
+    AgeRestriction.RESTRICTION_16: "16-and-more",
+    AgeRestriction.RESTRICTION_18: "18-and-more",
+}
+
+_UNSUPPORTED_SECTIONS = (
+    "music",
+    "files",
+)
+
+_UNSUPPORTED_PAGES = (
+    "followers",
+    "chats",
+    "apps",
+    "event_log",
+)
+
+_COMMENT_SWITCH_FIELDS = (
+    "enable_replies",
+    "disable_replies_from_groups",
+    "obscene_filter",
+    "toxic_filter",
+    "obscene_stopwords",
+)
+
+
 def _page_switch(driver: WebDriver, label: str) -> WebElement:
     if label == "Import to community":
         switches = driver.find_elements(*by_css("[role='main'] section:has(input[type='url']) [role='switch']"))
@@ -47,16 +82,9 @@ def _page_switch(driver: WebDriver, label: str) -> WebElement:
     if not visible_switches and len(switches) == 1:
         return switches[0]
 
-    translations = {
-        "Co-creatorship in posts and clips": "Соавторство в постах и клипах",
-        "Story replies": "Ответы на истории",
-        "Show in community": "Показывать в сообществе",
-        "Show community in left menu of VK": "Показывать сообщество в левом меню ВКонтакте",
-    }
-
     text = "normalize-space(translate(., '\u00a0', ' '))"
 
-    russian = translations.get(label, label)
+    russian = _SWITCH_LABELS.get(label, label)
     locator = by_xpath(f"//*[@role='main']//span[{text}='{label}' or {text}='{russian}']"
                        "/ancestor::*[.//*[@role='switch']][1]//*[@role='switch']")
 
@@ -111,13 +139,7 @@ def _save_switches(driver: WebDriver, wait: WebDriverWait, values: list[tuple[st
 
 
 def _set_age_restriction(driver: WebDriver, wait: WebDriverWait, value: AgeRestriction) -> None:
-    names = {
-        AgeRestriction.NO_RESTRICTION: "no-restrictions",
-        AgeRestriction.RESTRICTION_16: "16-and-more",
-        AgeRestriction.RESTRICTION_18: "18-and-more",
-    }
-
-    selector = by_css(f"input[name='{names[value]}']")
+    selector = by_css(f"input[name='{_AGE_RESTRICTION_NAMES[value]}']")
     radio = present(wait, selector)
 
     if radio.is_selected():
@@ -152,7 +174,11 @@ def _set_rss(driver: WebDriver, wait: WebDriverWait, settings: ExtrasSettings) -
 
     feed = section.find_element(*by_css("input[type='url']"))
     current_url = feed.get_attribute("value") or ""
-    target_url = settings.rss_feed_url if settings.rss_feed_url is not None else current_url
+    target_url = current_url
+
+    if settings.rss_feed_url is not None:
+        target_url = settings.rss_feed_url
+
     details = (settings.rss_feed_url, settings.rss_publish_as_article, settings.rss_hide_link)
 
     if enabled and not target_url.strip():
@@ -255,7 +281,10 @@ def _priority_button(driver: WebDriver, value: PriorityBlock) -> WebElement | No
     if len(matches) > 1:
         raise ValueError(f"Ambiguous priority block {value.name!r}")
 
-    return matches[0] if matches else None
+    if matches:
+        return matches[0]
+
+    return None
 
 
 class PriorityBlockSchema:
@@ -319,7 +348,7 @@ class SectionsSchema:
 
     @staticmethod
     def validate(settings: SectionsConfig) -> None:
-        for name in ("music", "files"):
+        for name in _UNSUPPORTED_SECTIONS:
             value = getattr(settings, name)
 
             if value is not None and value.enabled:
@@ -367,10 +396,13 @@ class CtaSchema:
 
         if s.enabled:
             current_action = present(wait, by_css("select[id='action_button_action_type']")).get_attribute("value")
-            if current_action == ActionType.EMAIL.value and s.action_type in (None, ActionType.EMAIL):
-                email = s.action_value if s.action_value is not None else present(
-                    wait, by_css("input#action_button_email[type='email']")
-                ).get_attribute("value")
+
+            if s.action_type == ActionType.EMAIL or (s.action_type is None and current_action == ActionType.EMAIL.value):
+                email = s.action_value
+
+                if email is None:
+                    email = present(wait, by_css("input#action_button_email[type='email']")).get_attribute("value")
+
                 if not email or not email.strip():
                     raise ValueError("Cannot enable an email action button without an email address")
 
@@ -380,8 +412,14 @@ class CtaSchema:
             return
 
         changed = _set_page_switch(driver, wait, label, s.enabled)
+
+        action_type = None
+
+        if s.action_type is not None:
+            action_type = s.action_type.value
+
         selections = (
-            ("action_button_action_type", s.action_type.value if s.action_type else None),
+            ("action_button_action_type", action_type),
             ("action_button_button_type", s.button_text),
         )
 
@@ -432,9 +470,7 @@ class CtaSchema:
 class CommentsSchema:
     def __call__(self, event_id: int, s: CommentsSettings,
                         driver: WebDriver, wait: WebDriverWait) -> None:
-        names = ("enable_replies", "disable_replies_from_groups", "obscene_filter",
-                 "toxic_filter", "obscene_stopwords")
-        requested = [(name, getattr(s, name)) for name in names if getattr(s, name) is not None]
+        requested = [(name, getattr(s, name)) for name in _COMMENT_SWITCH_FIELDS if getattr(s, name) is not None]
 
         if not requested:
             return
@@ -536,6 +572,7 @@ class SwitchPageSchema:
             wait_for_content(wait)
 
         values = [("Show in community", settings.enabled)]
+
         if self.explicit_save:
             _save_page_switches(driver, wait, values)
         else:
@@ -566,6 +603,7 @@ class ExtrasSchema:
             ("Story replies", s.story_replies),
             ("Show community in left menu of VK", s.show_in_left_menu),
         ]
+
         _save_auto_switches(driver, wait, [(label, value) for label, value in values if value is not None])
 
         if s.age_restriction is not None:
@@ -574,6 +612,15 @@ class ExtrasSchema:
         if any(value is not None for value in (s.rss, s.rss_feed_url,
                                                 s.rss_publish_as_article, s.rss_hide_link)):
             _set_rss(driver, wait, s)
+
+
+def _bind_page[T](schema: Callable[[int, T, WebDriver, WebDriverWait], None], value: T | None,
+                  event_id: int, driver: WebDriver, wait: WebDriverWait) -> Callable[[], None]:
+    def apply() -> None:
+        if value is not None:
+            schema(event_id, value, driver, wait)
+
+    return apply
 
 
 @dataclass(frozen=True)
@@ -600,26 +647,18 @@ class SettingsMenuSchema:
                  driver: WebDriver, wait: WebDriverWait) -> None:
         self.validate(settings)
 
-        if settings.general is not None:
-            self.general(event_id, settings.general, driver, wait)
+        pages = (
+            _bind_page(self.general, settings.general, event_id, driver, wait),
+            _bind_page(self.priority_block, settings.priority_block, event_id, driver, wait),
+            _bind_page(self.content, settings.content, event_id, driver, wait),
+            _bind_page(self.sections, settings.sections, event_id, driver, wait),
+            _bind_page(self.cta, settings.cta, event_id, driver, wait),
+            _bind_page(self.links, settings.links, event_id, driver, wait),
+            _bind_page(self.addresses, settings.addresses, event_id, driver, wait),
+        )
 
-        if settings.priority_block is not None:
-            self.priority_block(event_id, settings.priority_block, driver, wait)
-
-        if settings.content is not None:
-            self.content(event_id, settings.content, driver, wait)
-
-        if settings.sections is not None:
-            self.sections(event_id, settings.sections, driver, wait)
-
-        if settings.cta is not None:
-            self.cta(event_id, settings.cta, driver, wait)
-
-        if settings.links is not None:
-            self.links(event_id, settings.links, driver, wait)
-
-        if settings.addresses is not None:
-            self.addresses(event_id, settings.addresses, driver, wait)
+        for page in pages:
+            page()
 
 
 @dataclass(frozen=True)
@@ -631,21 +670,19 @@ class EventSettingsSchema:
 
     def __call__(self, event_id: int, settings: EventSettingsSettings,
                  driver: WebDriver, wait: WebDriverWait) -> None:
-        for name in ("followers", "chats", "apps", "event_log"):
+        for name in _UNSUPPORTED_PAGES:
             if getattr(settings, name) is not None:
                 raise NotImplementedError(f"VK page {name!r} is not implemented")
 
         if settings.settings is not None:
             self.settings.validate(settings.settings)
 
-        if settings.settings is not None:
-            self.settings(event_id, settings.settings, driver, wait)
+        pages = (
+            _bind_page(self.settings, settings.settings, event_id, driver, wait),
+            _bind_page(self.comments, settings.comments, event_id, driver, wait),
+            _bind_page(self.messages, settings.messages, event_id, driver, wait),
+            _bind_page(self.extras, settings.extras, event_id, driver, wait),
+        )
 
-        if settings.comments is not None:
-            self.comments(event_id, settings.comments, driver, wait)
-
-        if settings.messages is not None:
-            self.messages(event_id, settings.messages, driver, wait)
-
-        if settings.extras is not None:
-            self.extras(event_id, settings.extras, driver, wait)
+        for page in pages:
+            page()

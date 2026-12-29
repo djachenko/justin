@@ -2,6 +2,7 @@
 import pytest
 
 from justin.browser.event_settings.event_settings_settings import (
+    ActionType,
     AddressesSettings,
     CtaSettings,
     EventSettingsSettings,
@@ -38,7 +39,11 @@ class TestApplySettings:
 
     def test_cta(self, browser: VKBrowser, event_id: int) -> None:
         browser.apply_settings(event_id, EventSettingsSettings(
-            settings=SettingsMenuSettings(cta=CtaSettings(enabled=True)),
+            settings=SettingsMenuSettings(cta=CtaSettings(
+                enabled=True,
+                action_type=ActionType.EMAIL,
+                action_value="test@example.org",
+            )),
         ))
 
     def test_addresses(self, browser: VKBrowser, event_id: int) -> None:
