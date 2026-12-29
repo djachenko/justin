@@ -78,7 +78,9 @@ class FakeBrowser:
 
     def create_invite_link(self, event_id: int) -> str:
         assert self.settings is not None
+
         self.invite_event_id = event_id
+
         return INVITE_LINK
 
 
@@ -181,6 +183,7 @@ class TestDate:
 class TestBrowser:
     def test_invite_is_printed_and_copied_after_settings(self, browsers, monkeypatch, capsys) -> None:
         copied = []
+
         monkeypatch.setattr(setup_event_command.pyperclip, "copy", copied.append)
 
         _run(closed_photoset("anna"), url=f"{VK_URL}/event1")
@@ -213,6 +216,7 @@ class TestBrowser:
 
     def test_failed_invite_is_not_copied(self, browsers, monkeypatch) -> None:
         copied = []
+
         monkeypatch.setattr(setup_event_command.pyperclip, "copy", copied.append)
 
         def fail_invite(*args):

@@ -109,8 +109,10 @@ class TestSelectorContract:
     ])
     def test_page_switch(self, browser: VKBrowser, event_id: int, page: str, label: str) -> None:
         url = PAGES[page][0].format(event_id=event_id)
+
         with reading(browser, url) as wait:
             switch = found(wait, lambda d: _page_switch(d, label))
+
             assert switch.get_attribute("aria-checked") in ("true", "false")
 
     def test_messages_select_values(self, browser: VKBrowser, event_id: int) -> None:
@@ -128,7 +130,9 @@ class TestSelectorContract:
             present(wait, _NAME_FIELD)
             selects = browser.driver.find_elements(*by_css("[role='main'] select:not([aria-hidden='true'])"))
             available = {option.get_attribute("value") for option in selects[0].find_elements(*by_css("option"))}
+
         expected = set(event_setup_schema._CATEGORIES.values()) | {pair[0] for pair in event_setup_schema._SUBCATEGORIES.values()}
+
         assert expected <= available
 
     @pytest.mark.parametrize("page", ["setup", "messages", "addresses"])
@@ -146,14 +150,17 @@ class TestSelectorContract:
         with modal(browser, url, inside_modal=dialog_locator) as wait:
             row = found(wait, lambda d: _row(d, label))
             switch = row.find_element(*by_css("[role='switch']"))
+
             if switch.get_attribute("aria-checked") == "false":
                 pytest.skip(f"Section {label!r} is disabled; VK does not show its settings")
+
             button = row.find_elements(*by_xpath(f".//*[{_text('Настроить')}]"))[-1]
             browser.driver.execute_script("arguments[0].click()", button)
             dialog = found(wait, lambda d: next((el for el in d.find_elements(*dialog_locator)
                                                   if el.is_displayed()), None))
             dialog.find_element(*by_css("[role='switch']"))
             dialog.find_element(*by_xpath(f".//button[{_text('Сохранить')}]"))
+
             if label == "Посты":
                 dialog.find_element(*by_css("button[aria-expanded]"))
             else:
@@ -162,10 +169,12 @@ class TestSelectorContract:
     @pytest.mark.parametrize("dt", [datetime(2027, 2, 3, 9, 5), datetime(2025, 12, 28, 20, 0)])
     def test_date_field_is_filled(self, browser: VKBrowser, event_id: int, dt: datetime, monkeypatch) -> None:
         monkeypatch.setattr(event_setup_schema, "click_save", lambda driver, wait: None)
+
         with editing(browser, PAGES["setup"][0].format(event_id=event_id)):
             event_setup_schema._apply_form(EventSetupSettings(start_dt=dt), browser.driver, browser.new_wait(40))
             segments = browser.driver.find_elements(*by_css("[role='main'] [role='spinbutton']"))[:5]
             shown = [int(el.get_attribute("aria-valuenow")) for el in segments]
+
         assert shown == [dt.day, dt.month, dt.year, dt.hour, dt.minute]
 
     def test_access_dropdown_has_both_options(self, browser: VKBrowser, event_id: int) -> None:
@@ -231,6 +240,7 @@ class TestExtraStructure:
 class TestObservedPageContracts:
     def test_priority_block_has_one_selected_option(self, browser: VKBrowser, event_id: int) -> None:
         url = f"{VK_URL}/event{event_id}/settings/primary_block"
+
         with reading(browser, url) as wait:
             buttons = found(wait, lambda d: d.find_elements(*by_css("[role='main'] [role='button'][aria-pressed]")) or None)
             assert len(buttons) == 7
@@ -253,4 +263,5 @@ def test_settings_inventory_matches_catalog(browser: VKBrowser, event_id: int) -
     from justin.browser.explorers.explore_tabs import inventory
 
     issues = validate_inventory(inventory(event_id, browser.driver))
+
     assert not issues, "\n".join(issues)

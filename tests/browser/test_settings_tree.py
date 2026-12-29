@@ -4,7 +4,10 @@ import pytest
 
 from justin.browser.event_settings.event_settings_schema import EventSettingsSchema, SettingsMenuSchema
 from justin.browser.event_settings.event_settings_settings import (
-    CtaSettings, EventSettingsSettings, MessagesSettings, SettingsMenuSettings,
+    CtaSettings,
+    EventSettingsSettings,
+    MessagesSettings,
+    SettingsMenuSettings,
 )
 from justin.browser.event_setup.event_setup_settings import EventSetupSettings
 from justin.browser.sections.section_settings import MusicSettings, SectionsConfig

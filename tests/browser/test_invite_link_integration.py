@@ -33,22 +33,38 @@ class TestAccess:
 
         def read_access() -> str:
             driver.get(url)
-            selects = found(wait, lambda d: (items if len(items := d.find_elements(
-                *by_css("[role='main'] select:not([aria-hidden='true'])"))) >= 3 else None))
+
+            def select_fields(current_driver):
+                items = current_driver.find_elements(
+                    *by_css("[role='main'] select:not([aria-hidden='true'])")
+                )
+
+                if len(items) >= 3:
+                    return items
+
+                return None
+
+            selects = found(wait, select_fields)
             offset = len(selects) - 3
+
             return selects[1 + offset].get_attribute("value")
 
         original = read_access()
         last_written = None
+
         try:
             for expected in ("0", "1"):
                 last_written = expected
                 schema(event_id, EventSetupSettings(is_closed=expected == "1"), driver, wait)
+
                 assert read_access() == expected
         finally:
             current = read_access()
+
             if current != original:
                 if current != last_written:
                     raise RuntimeError("Access changed independently; it was not overwritten")
+
                 schema(event_id, EventSetupSettings(is_closed=original == "1"), driver, wait)
+
                 assert read_access() == original

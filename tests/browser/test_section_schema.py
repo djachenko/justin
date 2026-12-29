@@ -10,6 +10,7 @@ class Switch:
 
     def get_attribute(self, name):
         assert name == "aria-checked"
+
         return self.value
 
 
@@ -28,8 +29,12 @@ class Driver:
 
     def execute_script(self, script, switch):
         self.clicks += 1
+
         if self.lands:
-            switch.value = "false" if switch.value == "true" else "true"
+            if switch.value == "true":
+                switch.value = "false"
+            else:
+                switch.value = "true"
 
 
 @pytest.mark.parametrize("initial,wanted", [("true", True), ("false", False), ("true", False), ("false", True)])
@@ -37,7 +42,9 @@ def test_switch_applies_requested_value(monkeypatch, initial, wanted):
     monkeypatch.setattr(section_schema.time, "sleep", lambda seconds: None)
     switch = Switch(initial)
     driver = Driver()
+
     changed = section_schema.Switch().set_value(wanted, Scope(switch), driver, None)
+
     assert switch.value == str(wanted).lower()
     assert changed == (initial != str(wanted).lower())
     assert driver.clicks == int(changed)
@@ -45,6 +52,7 @@ def test_switch_applies_requested_value(monkeypatch, initial, wanted):
 
 def test_switch_rejects_failed_click(monkeypatch):
     monkeypatch.setattr(section_schema.time, "sleep", lambda seconds: None)
+
     with pytest.raises(ValueError):
         section_schema.Switch().set_value(True, Scope(Switch("false")), Driver(lands=False), None)
 
@@ -58,9 +66,14 @@ def test_row_rejects_neighbouring_section_switch():
     from unittest.mock import Mock
 
     row = Mock()
-    row.find_elements.side_effect = lambda by, selector: (
-        [Mock(text="Музыка"), Mock(text="Фото")] if selector == "span" else [Mock()]
-    )
+
+    def find_elements(by, selector):
+        if selector == "span":
+            return [Mock(text="Музыка"), Mock(text="Фото")]
+
+        return [Mock()]
+
+    row.find_elements.side_effect = find_elements
     driver = Mock()
     driver.find_element.return_value = row
 

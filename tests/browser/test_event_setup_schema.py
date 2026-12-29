@@ -29,8 +29,11 @@ def test_opens_settings_and_applies_form(monkeypatch) -> None:
 
     monkeypatch.setattr(event_setup_schema, "_apply_form", lambda settings, driver, wait: calls.append(settings))
     monkeypatch.setattr(event_setup_schema, "_verify_form", lambda settings, driver, wait: calls.append("verify"))
+
     settings = EventSetupSettings(title="Example")
+
     EventSetupSchema()(7, settings, cast(WebDriver, Driver()), fast_wait(None))
+
     assert calls == ["https://vk.ru/event7/settings", settings, "refresh", "verify"]
 
 
@@ -54,9 +57,13 @@ def test_form_reports_title_lost_after_reload() -> None:
 
     class Driver:
         def find_element(self, by, selector):
-            return Main() if selector == "[role='main']" else Element()
+            if selector == "[role='main']":
+                return Main()
+
+            return Element()
 
     driver = Driver()
+
     with pytest.raises(ValueError, match="expected"):
         event_setup_schema._verify_form(EventSetupSettings(title="New title"), driver, fast_wait(driver))
 
@@ -84,14 +91,19 @@ def test_form_only_changes_requested_text_fields(monkeypatch) -> None:
         def find_element(self, by, selector):
             if "maxlength" in selector:
                 return self.fields["title"]
+
             if selector == "textarea":
                 return self.fields["textarea"]
+
             if "Website" in selector:
                 return self.fields["website"]
+
             if "Phone" in selector:
                 return self.fields["phone"]
+
             if "Email" in selector:
                 return self.fields["email"]
+
             raise AssertionError(selector)
 
         def find_elements(self, by, selector):
@@ -105,13 +117,16 @@ def test_form_only_changes_requested_text_fields(monkeypatch) -> None:
         def find_element(self, by, selector):
             if "maxlength='48'" in selector:
                 return self.title
+
             return self.main
 
     driver = Driver()
     saved = []
     monkeypatch.setattr(event_setup_schema, "click_save", lambda driver, wait: saved.append(True))
     monkeypatch.setattr(event_setup_schema, "type_into", lambda element, value: element.send_keys(value))
+
     event_setup_schema._apply_form(EventSetupSettings(title="Name", email="x@y.ru"), driver, fast_wait(driver))
+
     assert (driver.title.cleared, driver.title.typed) == (1, "Name")
     assert (driver.main.fields["email"].cleared, driver.main.fields["email"].typed) == (1, "x@y.ru")
     assert all(driver.main.fields[key].cleared == 0 for key in ("textarea", "website", "phone"))
@@ -137,22 +152,45 @@ def test_form_routes_selects_city_and_dates(monkeypatch) -> None:
             self.main = Main()
 
         def find_element(self, by, selector):
-            return self.main if selector == "[role='main']" else Element()
+            if selector == "[role='main']":
+                return self.main
+
+            return Element()
 
     calls = []
-    monkeypatch.setattr(event_setup_schema.Control, "set_value", lambda self, value, scope, driver, wait: self.write(value, scope, driver, wait))
+
+    monkeypatch.setattr(
+        event_setup_schema.Control, "set_value",
+        lambda self, value, scope, driver, wait: self.write(value, scope, driver, wait),
+    )
     monkeypatch.setattr(event_setup_schema, "_select", lambda d, w, m, i, v: calls.append(("select", i, v)))
     monkeypatch.setattr(event_setup_schema, "_set_city", lambda d, w, m, v: calls.append(("city", v)))
     monkeypatch.setattr(event_setup_schema, "_set_date", lambda m, i, v: calls.append(("date", i, v)))
     monkeypatch.setattr(event_setup_schema, "click_save", lambda d, w: calls.append(("save",)))
+
     start = datetime(2026, 6, 1, 12, 0)
     end = datetime(2026, 6, 1, 16, 0)
-    settings = EventSetupSettings(category=Category.CIRCUS, is_closed=False, organiser_id=-42,
-                                  city="Москва", start_dt=start, end_dt=end)
+    settings = EventSetupSettings(
+        category=Category.CIRCUS,
+        is_closed=False,
+        organiser_id=-42,
+        city="Москва",
+        start_dt=start,
+        end_dt=end,
+    )
     driver = Driver()
+
     event_setup_schema._apply_form(settings, driver, fast_wait(driver))
-    assert calls == [("select", 0, "1120"), ("select", 1, "0"), ("select", 2, "42"),
-                     ("city", "Москва"), ("date", 0, start), ("date", 1, end), ("save",)]
+
+    assert calls == [
+        ("select", 0, "1120"),
+        ("select", 1, "0"),
+        ("select", 2, "42"),
+        ("city", "Москва"),
+        ("date", 0, start),
+        ("date", 1, end),
+        ("save",),
+    ]
 
 
 def test_subcategory_shifts_access_and_organiser(monkeypatch) -> None:
@@ -165,16 +203,26 @@ def test_subcategory_shifts_access_and_organiser(monkeypatch) -> None:
             self.main = Main()
 
         def find_element(self, by, selector):
-            return self.main if selector == "[role='main']" else object()
+            if selector == "[role='main']":
+                return self.main
+
+            return object()
 
     calls = []
-    monkeypatch.setattr(event_setup_schema.Control, "set_value", lambda self, value, scope, driver, wait: self.write(value, scope, driver, wait))
+
+    monkeypatch.setattr(
+        event_setup_schema.Control, "set_value",
+        lambda self, value, scope, driver, wait: self.write(value, scope, driver, wait),
+    )
     monkeypatch.setattr(event_setup_schema, "_select", lambda d, w, m, i, v: calls.append((i, v)))
     monkeypatch.setattr(event_setup_schema, "click_save", lambda d, w: None)
+
     driver = Driver()
+
     event_setup_schema._apply_form(
         EventSetupSettings(category=Category.ROCK, is_closed=True, organiser_id=-42), driver, fast_wait(driver),
     )
+
     assert calls == [(0, "1107"), (1, "2254"), (2, "1"), (3, "42")]
 
 
@@ -215,6 +263,7 @@ def test_regular_category_waits_for_subcategory_to_disappear(monkeypatch) -> Non
     main = Mock()
     main.find_elements.side_effect = [[object()] * 5, [object()] * 4]
     calls = []
+
     monkeypatch.setattr(event_setup_schema, "_select", lambda d, w, m, i, v: calls.append((i, v)))
 
     event_setup_schema.CategoryField().write(Category.CIRCUS, main, Mock(), fast_wait(None))

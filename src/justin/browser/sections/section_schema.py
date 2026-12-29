@@ -51,6 +51,7 @@ _SECTION_NAMES = {name: {name, translated} for name, translated in _LABELS.items
 def _row(driver: WebDriver, label: str) -> WebElement:
     locator = by_xpath(f"//*[@role='main']//span[{_text(label)}]"
                        "/ancestor::div[.//*[@role='switch']][1]")
+
     row = driver.find_element(*locator)
     titles = {" ".join(span.text.split()) for span in row.find_elements(*by_css("span"))}
     foreign = [name for name, forms in _SECTION_NAMES.items() if name != label and titles & forms]

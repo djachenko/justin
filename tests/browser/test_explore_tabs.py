@@ -32,6 +32,7 @@ def test_inventory_follows_new_routes_and_reports_redirect(monkeypatch) -> None:
             return {"groups": [], "subgroups": [], "links": []}
 
     result = explore_tabs.inventory(123, Driver(), timeout=0.1)
+
     assert set(result["pages"]) == {"settings", "subscribers/managers"}
     assert result["menus"][result["pages"]["settings"]["menu"]] == ["subscribers/managers"]
     assert result["pages"]["subscribers/managers"]["redirect"] == "subscribers"

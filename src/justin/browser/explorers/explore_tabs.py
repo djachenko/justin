@@ -150,7 +150,10 @@ def _route(url: str, event_id: int) -> str | None:
 
 def inventory(event_id: int, driver, timeout: float = 20, routes: tuple[str, ...] | None = None,
               follow_discovered: bool = True) -> dict:
-    pending = deque(routes if routes is not None else (page.route for page in PAGES))
+    if routes is None:
+        routes = tuple(page.route for page in PAGES)
+
+    pending = deque(routes)
     visited = set()
     result = {}
     menus = []
@@ -163,7 +166,10 @@ def inventory(event_id: int, driver, timeout: float = 20, routes: tuple[str, ...
             continue
 
         visited.add(route)
-        suffix = f"/{route}" if route else ""
+        suffix = ""
+
+        if route:
+            suffix = f"/{route}"
         driver.get(f"https://vk.ru/event{event_id}/settings{suffix}")
 
         try:
@@ -198,7 +204,10 @@ def inventory(event_id: int, driver, timeout: float = 20, routes: tuple[str, ...
         actual = _route(driver.current_url, event_id)
 
         if actual != route:
-            page["redirect"] = actual if actual is not None else "outside event settings"
+            if actual is None:
+                actual = "outside event settings"
+
+            page["redirect"] = actual
         result[route or "settings"] = page
 
     return {"pages": result, "menus": menus}

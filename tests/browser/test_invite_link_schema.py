@@ -17,6 +17,7 @@ class FakeInput:
 
     def get_attribute(self, name: str) -> str | None:
         assert name == "value"
+
         return self.value
 
 
@@ -41,6 +42,7 @@ class FakeModal(FakeButton):
 
     def find_element(self, by: str, selector: str) -> FakeButton:
         assert selector == InviteLinkSchema.Modal.CREATE[1]
+
         return self.create
 
 
@@ -64,14 +66,17 @@ class FakeDriver:
 
     def find_elements(self, by: str, selector: str) -> list[FakeInput]:
         assert selector == "input[value^='https://vk.']"
+
         return self.inputs
 
 
 @pytest.fixture
 def selects(monkeypatch) -> list[tuple]:
     selects: list[tuple] = []
+
     monkeypatch.setattr(invite_link_schema, "set_custom_select_at",
                         lambda driver, wait, container, position, value: selects.append((position, value)))
+
     return selects
 
 
@@ -90,6 +95,7 @@ def test_open_button_covers_empty_and_existing_link_states(markup: str) -> None:
     page = html.fromstring(f'<div role="main">{markup}'
                            '<section><div role="heading"><button>Add</button></div></section></div>')
     buttons = page.xpath(InviteLinkSchema.Modal.OPEN_BUTTON[1])
+
     assert [button.get("id") for button in buttons] == ["open"]
 
 

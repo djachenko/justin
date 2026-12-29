@@ -34,18 +34,20 @@ def _field(name: str, model_path: str | None = None, handler: str | None = None,
     return FieldDescription(name, model_path, handler, note, verification)
 
 
+_GENERAL_VERIFICATION = {
+    "title": "saved and reloaded",
+    "is_closed": "saved and reloaded",
+    "category": "filled without saving",
+    "organiser_id": "filled without saving",
+    "start_dt": "filled without saving",
+    "end_dt": "filled without saving",
+    "city": "filled without saving",
+}
+
+
 def _general(name: str) -> FieldDescription:
-    verified = {
-        "title": "saved and reloaded",
-        "is_closed": "saved and reloaded",
-        "category": "filled without saving",
-        "organiser_id": "filled without saving",
-        "start_dt": "filled without saving",
-        "end_dt": "filled without saving",
-        "city": "filled without saving",
-    }
     return _field(name, f"settings.general.{name}", "EventSetupSchema",
-                  verification=verified.get(name, "not tested live"))
+                  verification=_GENERAL_VERIFICATION.get(name, "not tested live"))
 
 
 def _content(name: str, field: str = "enabled") -> FieldDescription:
@@ -53,15 +55,28 @@ def _content(name: str, field: str = "enabled") -> FieldDescription:
 
 
 def _section(name: str, field: str = "enabled") -> FieldDescription:
-    note = "Only disabled is currently supported." if name in ("music", "files") else ""
+    if name in ("music", "files"):
+        note = "Only disabled is currently supported."
+    else:
+        note = ""
+
     return _field(f"{name}.{field}", f"settings.sections.{name}.{field}", "SectionsSchema", note)
 
 
 PAGES = (
     PageDescription("", "settings", (GroupDescription("general", (
         *(_general(name) for name in (
-            "title", "description", "category", "is_closed", "website", "phone",
-            "organiser_id", "email", "start_dt", "end_dt", "city",
+            "title",
+            "description",
+            "category",
+            "is_closed",
+            "website",
+            "phone",
+            "organiser_id",
+            "email",
+            "start_dt",
+            "end_dt",
+            "city",
         )),
         _general("page_address"),
         _field("event_cover"),
@@ -76,12 +91,17 @@ PAGES = (
           for name in ("hidden", "donut", "products", "services", "channel", "music", "menu")),
     )),), "Choices of one priority block."),
     PageDescription("content_tabs", "settings", (GroupDescription("content", (
-        _content("posts"), _content("posts", "publishing"), _content("posts", "sharing_disabled"),
-        _content("clips"), _content("videos"), _content("videos", "add_allowed"),
+        _content("posts"),
+        _content("posts", "publishing"),
+        _content("posts", "sharing_disabled"),
+        _content("clips"),
+        _content("videos"),
+        _content("videos", "add_allowed"),
     )),)),
     PageDescription("sections", "settings", (GroupDescription("sections", (
         *(_section(name) for name in ("music", "photos", "products", "topics", "services")),
-        _section("photos", "add_allowed"), _section("topics", "add_allowed"),
+        _section("photos", "add_allowed"),
+        _section("topics", "add_allowed"),
         _section("channel"),
         *(_section(name) for name in ("moments", "articles", "chats", "files")),
     )),)),
@@ -97,7 +117,7 @@ PAGES = (
     PageDescription("subscribers", "followers", (GroupDescription("followers"),)),
     PageDescription("managers", "followers", (GroupDescription("managers"),)),
     PageDescription("requests", "followers", (GroupDescription("invitations", (
-        _field("invite_link", handler="InviteLinkSchema", note="Creation is a separate action; not live-verified."),
+        _field("invite_link", handler="InviteLinkSchema", note="Creation is a separate action; a limited link was verified live."),
     )),)),
     PageDescription("comments", "comments", (GroupDescription("comments"),),
                     "Observed a text-only page with no visible controls."),

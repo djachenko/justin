@@ -164,7 +164,11 @@ class CategoryField(Control[Category | None]):
     def read(self, scope: WebElement) -> Category | None:
         selects = scope.find_elements(*Selectors.NATIVE_SELECT)
         parent = selects[0].get_attribute("value")
-        child = selects[1].get_attribute("value") if len(scope.find_elements(*Selectors.COMBOBOX)) == 5 else None
+        child = None
+
+        if len(scope.find_elements(*Selectors.COMBOBOX)) == 5:
+            child = selects[1].get_attribute("value")
+
         return next((category for category, ids in _SUBCATEGORIES.items() if ids == (parent, child)),
                     next((category for category, identifier in _CATEGORIES.items() if identifier == parent), None))
 
@@ -177,8 +181,21 @@ class CategoryField(Control[Category | None]):
             raise ValueError(f"Unsupported event category in current VK form: {value}")
 
         _select(driver, wait, scope, 0, category)
-        count = 5 if subcategory is not None else 4
-        found(wait, lambda d: controls if len(controls := scope.find_elements(*Selectors.COMBOBOX)) == count else None)
+
+        count = 4
+
+        if subcategory is not None:
+            count = 5
+
+        def controls_ready(driver: WebDriver):
+            controls = scope.find_elements(*Selectors.COMBOBOX)
+
+            if len(controls) == count:
+                return controls
+
+            return None
+
+        found(wait, controls_ready)
 
         if subcategory is not None:
             _select(driver, wait, scope, 1, subcategory)
@@ -193,18 +210,29 @@ class SelectField(Control[int | None]):
 
     def read(self, scope: WebElement) -> int | None:
         value = scope.find_elements(*Selectors.NATIVE_SELECT)[self.position(scope)].get_attribute("value")
-        return int(value) if value is not None and value.isdigit() else None
+
+        if value is not None and value.isdigit():
+            return int(value)
+
+        return None
 
     def write(self, value: int | None, scope: WebElement, driver: WebDriver, wait: WebDriverWait) -> None:
         if value is None:
             raise ValueError("Select value is required")
+
         _select(driver, wait, scope, self.position(scope), str(abs(value)))
 
     def set_value(self, value: int | None, scope: WebElement, driver: WebDriver, wait: WebDriverWait) -> bool:
-        return super().set_value(abs(value) if value is not None else None, scope, driver, wait)
+        if value is not None:
+            value = abs(value)
+
+        return super().set_value(value, scope, driver, wait)
 
     def verify(self, value: int | None, scope: WebElement) -> None:
-        super().verify(abs(value) if value is not None else None, scope)
+        if value is not None:
+            value = abs(value)
+
+        super().verify(value, scope)
 
 
 class CityField(Control[str | None]):
@@ -214,6 +242,7 @@ class CityField(Control[str | None]):
     def write(self, value: str | None, scope: WebElement, driver: WebDriver, wait: WebDriverWait) -> None:
         if value is None:
             raise ValueError("City is required")
+
         _set_city(driver, wait, scope, value)
 
 
@@ -223,7 +252,10 @@ class DateField(Control[datetime | None]):
 
     @staticmethod
     def normalized(value: datetime | None) -> datetime | None:
-        return value.replace(second=0, microsecond=0, tzinfo=None) if value is not None else None
+        if value is not None:
+            return value.replace(second=0, microsecond=0, tzinfo=None)
+
+        return None
 
     def set_value(self, value: datetime | None, scope: WebElement, driver: WebDriver, wait: WebDriverWait) -> bool:
         return super().set_value(self.normalized(value), scope, driver, wait)
@@ -234,8 +266,10 @@ class DateField(Control[datetime | None]):
     def read(self, scope: WebElement) -> datetime | None:
         segments = scope.find_elements(*Selectors.DATE_SEGMENT)[self.index * 5:self.index * 5 + 5]
         values = [segment.get_attribute("aria-valuenow") for segment in segments]
+
         if len(values) != 5 or any(value is None for value in values):
             return None
+
         try:
             day, month, year, hour, minute = (int(value or "") for value in values)
             return datetime(year, month, day, hour, minute)
@@ -245,6 +279,7 @@ class DateField(Control[datetime | None]):
     def write(self, value: datetime | None, scope: WebElement, driver: WebDriver, wait: WebDriverWait) -> None:
         if value is None:
             raise ValueError("Date is required")
+
         _set_date(scope, self.index, value)
 
 
@@ -266,6 +301,7 @@ class GeneralForm:
     def controls(self, settings: EventSetupSettings):
         for field in fields(self):
             value = getattr(settings, field.name)
+
             if value is not None:
                 yield getattr(self, field.name), value
 
@@ -273,6 +309,7 @@ class GeneralForm:
 def _apply_form(settings: EventSetupSettings, driver: WebDriver, wait: WebDriverWait) -> None:
     if settings.title is not None:
         validate_event_title(settings.title)
+
     if settings.category is not None and settings.category not in _CATEGORIES and settings.category not in _SUBCATEGORIES:
         raise ValueError(f"Unsupported event category in current VK form: {settings.category.name}")
 
@@ -287,11 +324,19 @@ def _apply_form(settings: EventSetupSettings, driver: WebDriver, wait: WebDriver
 
 
 def _verify_form(settings: EventSetupSettings, driver: WebDriver, wait: WebDriverWait) -> None:
-    expected_count = (5 if settings.category in _SUBCATEGORIES else 4) if settings.category is not None else None
+    expected_count = None
+
+    if settings.category is not None:
+        expected_count = 4
+
+        if settings.category in _SUBCATEGORIES:
+            expected_count = 5
+
     last_error = None
 
     def verified(d: WebDriver) -> bool:
         nonlocal last_error
+
         try:
             main = d.find_element(*Selectors.MAIN)
             controls = _controls(main)

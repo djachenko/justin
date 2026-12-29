@@ -16,7 +16,10 @@ class Element:
         return isinstance(other, Element) and other.node is self.node
 
     def find_elements(self, by: str, selector: str) -> list["Element"]:
-        nodes = self.node.xpath(selector) if by == "xpath" else self.node.cssselect(selector)
+        if by == "xpath":
+            nodes = self.node.xpath(selector)
+        else:
+            nodes = self.node.cssselect(selector)
 
         return [Element(node, self.page) for node in nodes]
 
@@ -79,9 +82,18 @@ class SectionsPage(Element):
                     "<i role='switch' aria-checked='true'></i>"
                     f"<i role='switch' data-a='sharing:' aria-checked='{str(self.draft['sharing']).lower()}'></i>")
         else:
-            body = "<i role='switch' aria-checked='true'></i>" + "".join(
-                f"<label data-a='radio:{o}'><span>{o}</span><input type='radio' data-a='radio:{o}'"
-                f"{' checked=\"\"' if self.draft['add'] == o else ''}/></label>" for o in (FOLLOWERS, ADMINS))
+            options = []
+
+            for option in (FOLLOWERS, ADMINS):
+                checked = ""
+
+                if self.draft["add"] == option:
+                    checked = ' checked=""'
+
+                options.append(f"<label data-a='radio:{option}'><span>{option}</span>"
+                               f"<input type='radio' data-a='radio:{option}'{checked}/></label>")
+
+            body = "<i role='switch' aria-checked='true'></i>" + "".join(options)
 
         return (f"<div role='dialog'>{body}<button data-a='save:'>Сохранить</button>"
                 "<button data-a='cancel:'>Отмена</button></div>")

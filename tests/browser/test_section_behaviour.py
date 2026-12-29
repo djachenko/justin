@@ -6,7 +6,13 @@ from selenium.common.exceptions import NoSuchElementException
 from justin.browser.event_settings.event_settings_schema import ContentSchema, SectionsSchema
 from justin.browser.sections.section_schema import _row
 from justin.browser.sections.section_settings import (
-    AddAllowed, ContentSettings, PhotosSettings, PostsPublishing, PostsSettings, SectionsConfig, TopicsSettings,
+    AddAllowed,
+    ContentSettings,
+    PhotosSettings,
+    PostsPublishing,
+    PostsSettings,
+    SectionsConfig,
+    TopicsSettings,
 )
 from tests.browser.fake_sections import ADMINS, FOLLOWERS, SectionsPage
 from tests.browser.fakes import fast_wait

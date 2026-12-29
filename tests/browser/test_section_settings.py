@@ -2,7 +2,13 @@ import pytest
 
 from justin.browser.invite_link.invite_link_settings import LinkLifetime
 from justin.browser.sections.section_settings import (
-    ContentSettings, PhotosSettings, PostsSettings, SectionSettings, SectionsConfig, ServicesSettings, TopicsSettings,
+    ContentSettings,
+    PhotosSettings,
+    PostsSettings,
+    SectionSettings,
+    SectionsConfig,
+    ServicesSettings,
+    TopicsSettings,
 )
 
 

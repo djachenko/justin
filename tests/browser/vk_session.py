@@ -31,8 +31,10 @@ def restore_session(driver, raw_cookies: str) -> None:
             raise ValueError("VK cookie has an invalid domain")
 
         domain = domain.lstrip(".")
+
         if domain not in ("vk.ru", "vk.com"):
             raise ValueError("VK cookie has an unsupported domain")
+
         if domain != "vk.ru":
             continue
 
